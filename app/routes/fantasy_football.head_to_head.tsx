@@ -7,6 +7,8 @@ import {useFootballContext} from "~/routes/fantasy_football";
 import {Database} from "../../db_types";
 import {ScoreCardGroup} from "~/components/ScoreCard";
 import {BreadcrumbItem, Breadcrumbs} from "~/components/Breadcrumb";
+import {getPreview} from "~/og/index.server";
+import {previewMeta} from "~/og/meta";
 import ManagerAvatar from "~/components/ManagerAvatar";
 import ErrorState from "~/components/ErrorState";
 import {
@@ -23,7 +25,21 @@ interface loaderData {
     team_two_id: number
 }
 
-export const loader = async ({request}: LoaderFunctionArgs): Promise<loaderData> => {
+export const loader = async (args: LoaderFunctionArgs) => {
+    const search = new URL(args.request.url).searchParams;
+    const [data, preview] = await Promise.all([
+        loadHeadToHead(args),
+        getPreview(args.request, "head-to-head", {
+            team_one: search.get("team_one"),
+            team_two: search.get("team_two"),
+        }),
+    ]);
+    return {...data, preview};
+};
+
+export const meta = previewMeta();
+
+const loadHeadToHead = async ({request}: LoaderFunctionArgs): Promise<loaderData> => {
     const url = new URL(request.url);
     const team_one = url.searchParams.get("team_one");
     const team_two = url.searchParams.get("team_two");

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderFunctionArgs, MetaFunction, redirect } from "@remix-run/node";
 import { useLoaderData } from "@remix-run/react";
 import supabase from "~/utils/supabase";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
 
 type NormalizedAlbum = {
   album: string;
@@ -11,13 +13,7 @@ type NormalizedAlbum = {
   artworkUrl: string;
 };
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: "Random Album | Austin's Music" },
-    { property: "og:title", content: "Random Album Picker" },
-    { property: "og:description", content: "Let fate choose your next album" },
-  ];
-};
+export const meta = previewMeta("Random Album | Austin’s Music");
 
 // Convert Spotify web URL to app URI (used in loader for direct redirect)
 function getSpotifyAppUriFromUrl(webUrl: string | null): string | null {
@@ -38,6 +34,7 @@ function getAppleMusicAppUrlFromUrl(webUrl: string | null): string | null {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const service = url.searchParams.get("service");
+  const preview = getPreview(request, "random-album");
 
   // Fetch top 100 albums
   const { data: top100, error: top100Error } = await supabase
@@ -52,7 +49,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     .limit(1000);
 
   if (top100Error || yearError) {
-    return { albums: [] as NormalizedAlbum[] };
+    return { albums: [] as NormalizedAlbum[], preview: await preview };
   }
 
   // Normalize top 100 albums
@@ -98,7 +95,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
   }
 
-  return { albums: uniqueAlbums };
+  return { albums: uniqueAlbums, preview: await preview };
 };
 
 type Service = "spotify" | "apple";

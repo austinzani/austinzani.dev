@@ -1,5 +1,7 @@
 import { json } from "@remix-run/node";
-import type { HeadersFunction, MetaFunction } from "@remix-run/node";
+import type { HeadersFunction, LoaderFunctionArgs } from "@remix-run/node";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
 import {
   Link,
   useLoaderData,
@@ -34,9 +36,7 @@ import type { LockedInputs, SportTiers } from "~/utils/tour_de_sport/tiers";
 // Public landing page: cache at the edge, serve stale while revalidating.
 const CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=3600";
 
-export const meta: MetaFunction = () => [
-  { title: "Tour de Sport | Fantasy Football" },
-];
+export const meta = previewMeta("Tour de Sport | Fantasy Football");
 
 export const headers: HeadersFunction = ({ loaderHeaders }) => ({
   "Cache-Control": loaderHeaders.get("Cache-Control") ?? CACHE_CONTROL,
@@ -102,7 +102,8 @@ const emptyState = {
   now: 0,
 };
 
-export const loader = async () => {
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const preview = await getPreview(request, "tour-de-sport");
   // The tds_ tables ship in their own migration and may not exist in every
   // environment yet — this public page degrades to its explainer instead of
   // ever throwing over missing data.
@@ -116,7 +117,7 @@ export const loader = async () => {
       .maybeSingle();
 
     if (seasonError || !season) {
-      return json(emptyState, { headers: { "Cache-Control": CACHE_CONTROL } });
+      return json({ ...emptyState, preview }, { headers: { "Cache-Control": CACHE_CONTROL } });
     }
 
     const [sportsResult, participantsResult, scoreboardResult] =
@@ -174,11 +175,12 @@ export const loader = async () => {
         assignments,
         scoreboard,
         now: Date.now(),
+        preview,
       },
       { headers: { "Cache-Control": CACHE_CONTROL } }
     );
   } catch {
-    return json(emptyState, { headers: { "Cache-Control": CACHE_CONTROL } });
+    return json({ ...emptyState, preview }, { headers: { "Cache-Control": CACHE_CONTROL } });
   }
 };
 

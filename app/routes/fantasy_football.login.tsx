@@ -16,6 +16,12 @@ import {
   sanitizeRedirectPath,
 } from "~/utils/auth.server";
 import { createSupabaseServerClient } from "~/utils/supabase.server";
+import { getPreview } from "~/og/index.server";
+import { membersPageFor } from "~/og/cards/members";
+import { previewMeta } from "~/og/meta";
+import type { Preview } from "~/og/types";
+
+export const meta = previewMeta();
 
 type LoaderData = {
   isAuthenticated: boolean;
@@ -23,6 +29,7 @@ type LoaderData = {
   googleEnabled: boolean;
   redirectTo: string;
   userEmail: string | null;
+  preview: Preview | null;
 };
 
 type ActionData = {
@@ -218,6 +225,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       isAuthenticated: Boolean(auth.user),
       redirectTo,
       userEmail: auth.user?.email ?? null,
+      // Signed-out visitors to members-only pages land here, link unfurlers
+      // included, so the card is picked from where they were headed.
+      preview: await getPreview(request, "members", { page: membersPageFor(redirectTo) }),
     },
     {
       headers: auth.headers,

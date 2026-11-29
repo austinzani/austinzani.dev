@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { LoaderFunctionArgs, MetaFunction, redirect } from "@remix-run/node";
 import { useLoaderData, useNavigate } from "@remix-run/react";
 import supabase from "~/utils/supabase";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
 import { Database } from "../../db_types";
 import { createNewDateInTimeZone } from "~/utils/helpers";
 import AlbumStorySlide from "~/components/AlbumStorySlide";
@@ -37,49 +39,7 @@ const hideUpcomingAlbums = (album: AlbumRow): AlbumRow | UpcomingAlbum => {
   }
 };
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => {
-  if (!data || !data.currentAlbum) {
-    return [
-      { title: "Austin's Music" },
-      { property: "og:title", content: "Austin's Music" },
-      { property: "og:description", content: "Some of the music that I love" },
-      { property: "og:type", content: "website" },
-    ];
-  }
-
-  const album = data.currentAlbum;
-  const baseUrl = "https://austinzani.dev";
-
-  if ("upcoming" in album) {
-    const url = `${baseUrl}/music/story/${data.year}`;
-    return [
-      { title: `Coming Soon - Austin's ${data.year} Top 25` },
-      { property: "og:title", content: `Coming Soon - Austin's ${data.year} Top 25` },
-      { property: "og:description", content: "Check back soon for the next album reveal!" },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: url },
-    ];
-  }
-
-  const title = `#${album.rank} - ${album.album} by ${album.artist}`;
-  const description = album.blurb || `Check out ${album.album} by ${album.artist}!`;
-  const url = `${baseUrl}/music/story/${album.year}?album=${album.rank}`;
-
-  return [
-    { title: `${title} | Austin's ${data.year} Top 25` },
-    // Open Graph tags
-    { property: "og:title", content: title },
-    { property: "og:description", content: description },
-    { property: "og:image", content: album.album_art_url },
-    { property: "og:url", content: url },
-    { property: "og:type", content: "article" },
-    // Twitter Card tags (also used by iMessage and other platforms)
-    { name: "twitter:card", content: "summary_large_image" },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
-    { name: "twitter:image", content: album.album_art_url },
-  ];
-};
+export const meta = previewMeta();
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const year = params.year;
@@ -143,7 +103,14 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   // Determine current album for meta tags
   const currentAlbum = revealedAlbums[initialSlide] || (upcomingAlbums.length > 0 ? upcomingAlbums[0] : null);
 
+  // A requested album that hasn't opened yet gets the wrapped-gift card.
+  const requestedRank = albumParam ? parseInt(albumParam) : NaN;
+  const preview = await (requestedRank
+    ? getPreview(request, "top-25-album", { year: parsedYear, rank: requestedRank })
+    : getPreview(request, "top-25", { year: parsedYear }));
+
   return {
+    preview,
     year: parsedYear,
     revealedAlbums,
     hasUpcoming: upcomingAlbums.length > 0,

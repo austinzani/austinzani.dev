@@ -12,6 +12,8 @@ import {
 } from "@remix-run/react";
 
 import ManagerAvatar from "~/components/ManagerAvatar";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
 import {
   FantasyMain,
   FantasyPanel,
@@ -37,13 +39,7 @@ const CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=3600";
 
 const SEASON_YEAR = 2027;
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  {
-    title: data
-      ? `${data.sport.name} | Tour de Sport`
-      : "Tour de Sport | Fantasy Football",
-  },
-];
+export const meta = previewMeta((preview) => preview.title.replace(" · ", " | "));
 
 export const headers: HeadersFunction = ({ loaderHeaders }) => ({
   "Cache-Control": loaderHeaders.get("Cache-Control") ?? CACHE_CONTROL,
@@ -65,8 +61,9 @@ function notFound(): Response {
   });
 }
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const sportKey = params.sport ?? "";
+  const preview = await getPreview(request, "tour-de-sport", { sport: sportKey });
 
   try {
     const supabase = createSupabaseServerClient();
@@ -131,6 +128,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
         season: { year: season.year, cutoff_date: season.cutoff_date },
         // Loader clock for SSR-stable staleness/relative-time rendering.
         now: Date.now(),
+        preview,
       },
       { headers: { "Cache-Control": CACHE_CONTROL } }
     );

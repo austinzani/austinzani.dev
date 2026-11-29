@@ -1,0 +1,74 @@
+import supabase from "~/utils/supabase";
+import { color } from "../theme";
+import { defineCard } from "../types";
+import { Badge, Canvas, Col, Label, Row, Serif } from "../ui";
+import { formatPoints, getManagers, getShortName, intParam } from "../data.server";
+
+type Side = { name: string; wins: number; playoffWins: number; points: number };
+type Data = { left: Side; right: Side; meetings: number; playoffGames: number };
+
+/**
+ * /fantasy_football/head_to_head?team_one=&team_two=. Record leader on the
+ * left. Initials instead of logos, since team logos change every year.
+ */
+export default defineCard<Data>({
+  load: async (params) => {
+    const one = intParam(params, "team_one");
+    const two = intParam(params, "team_two");
+    if (!one || !two || one === two) return null;
+    const [{ data: rows }, managers, shortName] = await Promise.all([
+      supabase.rpc("head_to_head", { team_one: one, team_two: two }),
+      getManagers(),
+      getShortName(),
+    ]);
+    const nameOf = (id: number) => managers.find((manager) => manager.id === id)?.name;
+    const sideFor = (id: number): Side | null => {
+      const fullName = nameOf(id);
+      if (!fullName) return null;
+      const row = rows?.find((entry) => entry.name === fullName);
+      return { name: shortName(fullName), wins: row?.total_wins ?? 0, playoffWins: row?.playoff_wins ?? 0, points: row?.total_points_for ?? 0 };
+    };
+    const a = sideFor(one);
+    const b = sideFor(two);
+    if (!a || !b) return null;
+    const meetings = rows?.[0]?.total_games ?? 0;
+    const [left, right] = b.wins > a.wins ? [b, a] : [a, b];
+    return { left, right, meetings, playoffGames: rows?.[0]?.playoff_games ?? 0 };
+  },
+  fallback: "league",
+  text: ({ left, right, meetings, playoffGames }) => ({
+    title: `${left.name} vs ${right.name} · ${meetings ? `${left.wins}–${right.wins} all time` : "never met"}`,
+    description: meetings
+      ? `${meetings} meeting${meetings === 1 ? "" : "s"}${playoffGames ? `, ${left.playoffWins}–${right.playoffWins} in the playoffs` : ""}. Points: ${formatPoints(left.points)} to ${formatPoints(right.points)}.`
+      : `${left.name} and ${right.name} haven't played each other yet.`,
+    alt: `${left.name} vs ${right.name} head-to-head record.`,
+  }),
+  render: ({ left, right, meetings, playoffGames }) => {
+    const tied = left.wins === right.wins;
+    const person = (side: Side, leading: boolean) => (
+      <Col style={{ width: 260, alignItems: "center", gap: 16, flexShrink: 0 }}>
+        <Badge name={side.name} size={220} ring={leading ? color.accent : color.nightLine} ringWidth={5} letterTint={leading ? color.accent : color.nightMuted} />
+        <Serif size={60} tint={leading ? color.nightText : color.nightMuted} style={{ lineHeight: 1 }}>{side.name}</Serif>
+      </Col>
+    );
+    return (
+      <Canvas tone="night" style={{ boxSizing: "border-box", padding: "50px 60px", flexDirection: "column", justifyContent: "space-between", alignItems: "center" }}>
+        <Label size={22} tint={color.nightAccent}>{`The League · Head to head · ${meetings} meeting${meetings === 1 ? "" : "s"}`}</Label>
+        <Row style={{ width: 1080, alignItems: "center", justifyContent: "space-between" }}>
+          {person(left, !tied)}
+          <Row style={{ fontFamily: "IBM Plex Mono", fontWeight: 600, fontSize: 200, lineHeight: 1, letterSpacing: -8 }}>
+            <span style={{ color: tied ? color.nightText : color.accent }}>{String(left.wins)}</span>
+            <span>–</span>
+            <span>{String(right.wins)}</span>
+          </Row>
+          {person(right, false)}
+        </Row>
+        <Label size={19} tint={color.nightMuted}>
+          {[playoffGames ? `Playoffs ${left.playoffWins}–${right.playoffWins}` : null, `Points ${formatPoints(left.points)} to ${formatPoints(right.points)}`]
+            .filter(Boolean)
+            .join(" · ")}
+        </Label>
+      </Canvas>
+    );
+  },
+});
