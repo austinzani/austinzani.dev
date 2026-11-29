@@ -482,7 +482,7 @@ const Music = () => {
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-              500+ Albums, Ranked, Since Forever
+              All-Time Rankings · Annual Countdowns · Songs Worth Sharing
             </p>
             <h1 className="mt-3 font-display text-6xl leading-none sm:text-7xl lg:text-[5rem]">
               Music
