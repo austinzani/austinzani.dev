@@ -20,7 +20,9 @@ import {
   ThemeProvider,
   NonFlashOfWrongThemeEls,
 } from "~/utils/theme-provider";
-import one from "./images/memoji_1.png";
+import { getPreview } from "./og/index.server";
+import { previewMeta } from "./og/meta";
+import type { Preview } from "./og/types";
 
 import styles from "./styles/app.css";
 import globalStyles from "./styles/global.css";
@@ -30,25 +32,10 @@ export type LoaderData = {
   theme: Theme | null;
   accent: Accent | null;
   navMemojiIndex: number;
+  preview: Preview | null;
 };
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: "austinzani.dev" },
-    {
-      name: "og:title",
-      content: "austinzani.dev",
-    },
-    {
-      name: "description",
-      content: "Austin Zani's personal website",
-    },
-    {
-      name: "og:image",
-      content: one,
-    },
-  ];
-};
+export const meta = previewMeta("austinzani.dev");
 
 export const loader: LoaderFunction = async ({ request }) => {
   const themeSession = await getThemeSession(request);
@@ -58,6 +45,7 @@ export const loader: LoaderFunction = async ({ request }) => {
     theme: themeSession.getTheme(),
     accent: accentSession.getAccent(),
     navMemojiIndex: Math.floor(Math.random() * 7),
+    preview: await getPreview(request, "home"),
   };
 
   return data;

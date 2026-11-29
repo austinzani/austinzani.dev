@@ -1,40 +1,12 @@
 import { LoaderFunctionArgs, MetaFunction, redirect } from "@remix-run/node";
 import { useLoaderData } from "@remix-run/react";
 import supabase from "~/utils/supabase";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => {
-  if (!data || !data.record) {
-    return [
-      { title: "Music Share | Austin Zani" },
-      { property: "og:title", content: "Music Share" },
-      { property: "og:description", content: "Check out this music recommendation from Austin" },
-      { property: "og:type", content: "website" },
-    ];
-  }
+export const meta = previewMeta();
 
-  const { record } = data;
-  const isAlbum = record.type.toLowerCase() === "album";
-  const title = `${record.title} by ${record.artist}`;
-  const description = record.blurb || `Check out this ${isAlbum ? "album" : "song"}: ${record.title} by ${record.artist}`;
-  const url = `https://austinzani.dev/music/share/${record.id}`;
-
-  return [
-    { title: `${title} | Austin's Music` },
-    // Open Graph tags
-    { property: "og:title", content: title },
-    { property: "og:description", content: description },
-    { property: "og:image", content: record.album_art_url },
-    { property: "og:url", content: url },
-    { property: "og:type", content: "music.song" },
-    // Twitter Card tags
-    { name: "twitter:card", content: "summary_large_image" },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
-    { name: "twitter:image", content: record.album_art_url },
-  ];
-};
-
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const id = params.id;
 
   if (!id || isNaN(parseInt(id))) {
@@ -51,7 +23,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     return redirect("/music");
   }
 
-  return { record };
+  return { record, preview: await getPreview(request, "music-share", { id: record.id }) };
 };
 
 export default function MusicShare() {

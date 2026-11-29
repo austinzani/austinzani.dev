@@ -8,57 +8,13 @@ import Modal from "~/components/Modal";
 import RecentMusicCard from "~/components/RecentMusicCard";
 import ScrollablePills from "~/components/ScrollablePills";
 import Top100Card from "~/components/Top100Card";
-import six from "~/images/memoji_6.png";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
 import { createNewDateInTimeZone } from "~/utils/helpers";
 import supabase from "~/utils/supabase";
 import { Database } from "../../db_types";
 
-export const meta: MetaFunction<typeof loader> = ({ matches, data }) => {
-  const parentMeta = matches
-    .flatMap((match) => match.meta ?? [])
-    // @ts-ignore Remix's meta union does not narrow property/name consistently.
-    .filter(
-      (meta) =>
-        !["og:title", "og:image", "og:description"].includes(meta.property || meta.name) &&
-        !("title" in meta)
-    );
-
-  let title = "Austin's Music";
-  let description = "Some of the music that I love";
-  let image = six;
-  let url = "https://austinzani.dev/music";
-
-  if (data && data.year && data.album && data.yearList) {
-    if (data.year in data.yearList) {
-      const year = data.year;
-      const album = data.yearList[parseInt(year)].find(
-        (album) => album.rank === parseInt(data.album!)
-      );
-      if (album && "artist" in album) {
-        title = `#${album.rank} - ${album.album} by ${album.artist}`;
-        image = album.album_art_url;
-        url = `https://austinzani.dev/music?year=${year}&album=${album.rank}`;
-        if (album.blurb) {
-          description = album.blurb;
-        }
-      }
-    }
-  }
-
-  return [
-    { title },
-    { property: "og:title", content: title },
-    { property: "og:image", content: image },
-    { property: "og:description", content: description },
-    { property: "og:url", content: url },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
-    { name: "twitter:image", content: image },
-    ...parentMeta,
-  ];
-};
+export const meta = previewMeta();
 
 type UpcomingAlbum = {
   upcoming: true;
@@ -108,6 +64,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const parsedYear = parseInt(year);
   const album = url.searchParams.get("album") || "";
   const parsedAlbum = parseInt(album);
+  const preview =
+    parsedYear && parsedAlbum
+      ? getPreview(request, "top-25-album", { year: parsedYear, rank: parsedAlbum })
+      : parsedYear
+        ? getPreview(request, "top-25", { year: parsedYear })
+        : getPreview(request, "top-100");
 
   const { data: music_response, error: music_error } = await supabase
     .from("music_history")
@@ -135,6 +97,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       album: null,
       yearList: null,
       top100: null,
+      preview: await preview,
     };
   }
 
@@ -164,6 +127,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     album: parsedAlbum && parsedAlbum < 26 ? album : null,
     yearList: topAlbums,
     top100: top_response,
+    preview: await preview,
   };
 };
 

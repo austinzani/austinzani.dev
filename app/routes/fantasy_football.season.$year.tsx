@@ -13,6 +13,8 @@ import {BreadcrumbItem, Breadcrumbs} from "~/components/Breadcrumb";
 import ScrollablePills from "~/components/ScrollablePills";
 import ManagerAvatar from "~/components/ManagerAvatar";
 import {ScoreCardGroup} from "~/components/ScoreCard";
+import {getPreview} from "~/og/index.server";
+import {previewMeta} from "~/og/meta";
 import EmptyState from "~/components/EmptyState";
 import ErrorState from "~/components/ErrorState";
 import {
@@ -35,7 +37,25 @@ type SeasonWeek = {
     matchups: Database["public"]["CompositeTypes"]["game_details"][];
 };
 
-export const loader = async ({params}: LoaderFunctionArgs) => {
+export const loader = async (args: LoaderFunctionArgs) => {
+    const [data, preview] = await Promise.all([loadSeason(args), seasonPreview(args)]);
+    return {...data, preview};
+};
+
+/** Season card, or the week / single-game card when the URL points at one. */
+const seasonPreview = ({params, request}: LoaderFunctionArgs) => {
+    const search = new URL(request.url).searchParams;
+    const year = params.year;
+    const week = search.get("view") === "week-by-week" ? search.get("week") : null;
+    const game = search.get("game");
+    if (week && game) return getPreview(request, "matchup", {year, week, game});
+    if (week) return getPreview(request, "week", {year, week});
+    return getPreview(request, "season", {year});
+};
+
+export const meta = previewMeta();
+
+const loadSeason = async ({params}: LoaderFunctionArgs) => {
     const season = params.year;
     if (season) {
         const seasonInt = parseInt(season);
@@ -251,6 +271,8 @@ const WeekByWeekSection = ({
     selectedWeek: number;
     onSelectWeek: (week: number) => void;
 }) => {
+    const [searchParams] = useSearchParams();
+    const highlightGame = searchParams.get("game");
     const activeWeek = weeks.find((week) => week.week === selectedWeek) ?? weeks[0];
     const winnersBracket = activeWeek?.matchups.filter(
         (matchup) => matchup.is_winners_bracket && matchup.is_playoffs && !matchup.is_bye_week
@@ -286,15 +308,15 @@ const WeekByWeekSection = ({
                 <div className="space-y-6">
                     <div>
                         <FantasySectionHeading>Winners Bracket</FantasySectionHeading>
-                        <ScoreCardGroup matchups={winnersBracket} />
+                        <ScoreCardGroup matchups={winnersBracket} highlightGame={highlightGame} />
                     </div>
                     <div>
                         <FantasySectionHeading>Consolation Matches</FantasySectionHeading>
-                        <ScoreCardGroup matchups={losersBracket} />
+                        <ScoreCardGroup matchups={losersBracket} highlightGame={highlightGame} />
                     </div>
                 </div>
             ) : (
-                <ScoreCardGroup matchups={activeWeek.matchups} />
+                <ScoreCardGroup matchups={activeWeek.matchups} highlightGame={highlightGame} />
             )}
         </div>
     );
@@ -321,6 +343,7 @@ export default function Year() {
         if (tab === "overview") {
             nextParams.delete("view");
             nextParams.delete("week");
+            nextParams.delete("game");
         } else {
             nextParams.set("view", "week-by-week");
             nextParams.set("week", `${selectedWeek}`);
@@ -332,6 +355,7 @@ export default function Year() {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.set("view", "week-by-week");
         nextParams.set("week", `${week}`);
+        nextParams.delete("game");
         setSearchParams(nextParams);
     };
 

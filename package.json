@@ -27,6 +27,7 @@
     "@remix-run/react": "^2.2.0",
     "@remix-run/v1-route-convention": "^0.1.4",
     "@remix-run/vercel": "^1.19.3",
+    "@resvg/resvg-js": "^2.6.2",
     "@supabase/supabase-js": "^2.38.4",
     "@vercel/analytics": "^2.0.1",
     "@vercel/node": "^2.4.0",
@@ -38,6 +39,7 @@
     "react-markdown": "^10.1.0",
     "react-virtuoso": "^4.16.1",
     "remark-gfm": "^4.0.1",
+    "satori": "^0.63.2",
     "zod": "^3.22.4"
   },
   "devDependencies": {

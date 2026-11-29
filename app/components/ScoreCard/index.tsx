@@ -1,4 +1,5 @@
 import React from 'react';
+import { gameSlug } from "~/og/names";
 import { Database } from "../../../db_types";
 import { capitalizeFirstLetter } from "~/utils/helpers";
 import ManagerAvatar from "~/components/ManagerAvatar";
@@ -33,13 +34,50 @@ const TeamLogoOrAvatar = ({
     );
 };
 
+/** Season week view link for one game; its link preview is the matchup card. */
+const gameHref = (matchup: Database['public']['CompositeTypes']['game_details']) =>
+    `/fantasy_football/season/${matchup.year}?view=week-by-week&week=${matchup.week}&game=${gameSlug(matchup.home_manager_name)}`;
+
+const ShareGameButton = ({ matchup }: { matchup: Database['public']['CompositeTypes']['game_details'] }) => {
+    const [copied, setCopied] = React.useState(false);
+    const share = async () => {
+        const url = new URL(gameHref(matchup), window.location.origin).toString();
+        try {
+            if (navigator.share) {
+                await navigator.share({ url });
+                return;
+            }
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+            // Share sheet dismissed or clipboard blocked; nothing to do.
+        }
+    };
+    return (
+        <button
+            type="button"
+            onClick={share}
+            className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-500 transition hover:text-accent dark:text-zinc-400"
+        >
+            {copied ? "Link copied" : "Share game"}
+        </button>
+    );
+};
+
 const ScoreCard = ({
     matchup,
-    showDate
+    showDate,
+    highlighted = false,
 }: {
     matchup: Database['public']['CompositeTypes']['game_details'],
-    showDate?: boolean
+    showDate?: boolean,
+    highlighted?: boolean,
 }) => {
+    const cardRef = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+        if (highlighted) cardRef.current?.scrollIntoView({ block: "center" });
+    }, [highlighted]);
     const playoffMatchup = matchup.is_winners_bracket && matchup.is_playoffs;
     const toiletBowl = matchup.is_toilet_bowl;
     const highPoint = matchup.high_point;
@@ -52,7 +90,7 @@ const ScoreCard = ({
     const isAwayWinner = !matchup.is_bye_week && (matchup.away_score ?? 0) > matchup.home_score;
 
     return (
-        <div className="w-full">
+        <div className="w-full" ref={cardRef}>
             {showDate && (
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-600 dark:text-zinc-400">
@@ -69,7 +107,9 @@ const ScoreCard = ({
                 </div>
             )}
             
-            <div className="flex flex-col gap-2 rounded-lg border-[1.5px] border-line-muted bg-paper-muted p-3 dark:bg-zinc-900">
+            <div className={`flex flex-col gap-2 rounded-lg border-[1.5px] bg-paper-muted p-3 dark:bg-zinc-900 ${
+                highlighted ? "border-accent ring-2 ring-accent/40" : "border-line-muted"
+            }`}>
                 {/* Home Team */}
                 <div className="flex items-center justify-between group">
                     <div className="flex items-center gap-2">
@@ -149,6 +189,11 @@ const ScoreCard = ({
                     </div>
                 </div>
             </div>
+            {!matchup.is_bye_week && matchup.year && matchup.week ? (
+                <div className="mt-1.5 flex justify-end">
+                    <ShareGameButton matchup={matchup} />
+                </div>
+            ) : null}
         </div>
     );
 };
@@ -157,10 +202,13 @@ export default ScoreCard;
 
 export const ScoreCardGroup = ({
     matchups,
-    showDate = false
+    showDate = false,
+    highlightGame = null,
 }: {
     matchups: Database['public']['CompositeTypes']['game_details'][],
-    showDate?: boolean
+    showDate?: boolean,
+    /** A ?game= slug; that game's card is outlined and scrolled into view. */
+    highlightGame?: string | null,
 }) => {
     return (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -169,6 +217,7 @@ export const ScoreCardGroup = ({
                     key={`${matchup.home_team}-${matchup.away_team}-${index}`} 
                     matchup={matchup} 
                     showDate={showDate}
+                    highlighted={Boolean(highlightGame) && !matchup.is_bye_week && [gameSlug(matchup.home_manager_name), gameSlug(matchup.away_manager_name)].includes(highlightGame!)}
                 />
             ))}
         </div>

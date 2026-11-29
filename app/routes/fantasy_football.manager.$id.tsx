@@ -8,6 +8,8 @@ import type {LoaderFunctionArgs} from "@remix-run/node";
 import {useFootballContext} from "~/routes/fantasy_football";
 import {Database} from "../../db_types";
 import {BreadcrumbItem, Breadcrumbs} from "~/components/Breadcrumb";
+import {getPreview} from "~/og/index.server";
+import {previewMeta} from "~/og/meta";
 import ManagerAvatar from "~/components/ManagerAvatar";
 import {
     FantasyMain,
@@ -27,7 +29,17 @@ interface loaderData {
     manager_id: number
 }
 
-export const loader = async ({params}: LoaderFunctionArgs): Promise<loaderData> => {
+export const loader = async (args: LoaderFunctionArgs) => {
+    const [data, preview] = await Promise.all([
+        loadManager(args),
+        getPreview(args.request, "manager", {id: args.params.id}),
+    ]);
+    return {...data, preview};
+};
+
+export const meta = previewMeta();
+
+const loadManager = async ({params}: LoaderFunctionArgs): Promise<loaderData> => {
     const manager_id = params.id;
     if (manager_id) {
         const id = parseInt(manager_id);

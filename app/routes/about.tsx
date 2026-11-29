@@ -1,4 +1,13 @@
+import type { LoaderFunctionArgs } from "@remix-run/node";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
 import type { ReactNode } from "react";
+
+export const loader = async ({ request }: LoaderFunctionArgs) => ({
+  preview: await getPreview(request, "about"),
+});
+
+export const meta = previewMeta();
 
 const teams = [
   { name: "Boston Celtics", logo: "/images/teams/celtics.png", rotate: "-rotate-[8deg]" },
