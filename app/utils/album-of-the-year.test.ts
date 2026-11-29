@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { latestRevealedCountdownYear } from "./album-of-the-year";
+
+describe("latestRevealedCountdownYear", () => {
+  it("uses last year's list before Christmas", () => {
+    expect(latestRevealedCountdownYear(new Date(2026, 10, 28))).toBe(2025);
+    expect(latestRevealedCountdownYear(new Date(2026, 11, 24))).toBe(2025);
+  });
+
+  it("uses this year's list from Christmas Day on", () => {
+    expect(latestRevealedCountdownYear(new Date(2026, 11, 25))).toBe(2026);
+    expect(latestRevealedCountdownYear(new Date(2026, 11, 31))).toBe(2026);
+  });
+
+  it("uses last year's list in January", () => {
+    expect(latestRevealedCountdownYear(new Date(2027, 0, 2))).toBe(2026);
+  });
+});
