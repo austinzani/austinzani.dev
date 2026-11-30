@@ -11,6 +11,7 @@ import Top100Card from "~/components/Top100Card";
 import { getPreview } from "~/og/index.server";
 import { previewMeta } from "~/og/meta";
 import { createNewDateInTimeZone } from "~/utils/helpers";
+import GiftWrap from "~/components/GiftWrap";
 import supabase from "~/utils/supabase";
 import { Database } from "../../db_types";
 
@@ -289,8 +290,9 @@ const Music = () => {
   );
   const selectedYearAlbums = safeYearList[parseInt(yearTab)] ?? [];
   const revealedCount = selectedYearAlbums.filter(isAnnualAlbum).length;
-  const isDecemberCountdown =
-    createNewDateInTimeZone("America/New_York").getMonth() === 11;
+  const easternNow = createNewDateInTimeZone("America/New_York");
+  const isDecemberCountdown = easternNow.getMonth() === 11;
+  const isPastYear = parseInt(yearTab) < easternNow.getFullYear();
 
   const shuffleAlbums = useMemo<ShuffleAlbum[]>(() => {
     const annualAlbums = Object.values(safeYearList)
@@ -443,19 +445,17 @@ const Music = () => {
           </div>
         </Modal>
 
-        <div className="mb-8 flex items-start justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-              All-Time Rankings · Annual Countdowns · Songs Worth Sharing
-            </p>
-            <h1 className="mt-3 font-display text-6xl leading-none sm:text-7xl lg:text-[5rem]">
-              Music
-            </h1>
-          </div>
+        <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+          Ranked · Counted · Shared
+        </p>
+        <div className="mb-8 mt-3 flex items-center justify-between gap-4">
+          <h1 className="font-display text-6xl leading-none sm:text-7xl lg:text-[5rem]">
+            Music
+          </h1>
           <button
             type="button"
             onClick={() => setShuffleStage("picker")}
-            className="mt-2 inline-flex shrink-0 items-center gap-2 rounded-full bg-ink px-4 py-3 font-mono text-xs font-semibold uppercase tracking-[0.05em] text-paper transition hover:bg-accent hover:text-accent-ink sm:px-5"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-ink px-4 py-3 font-mono text-xs font-semibold uppercase tracking-[0.05em] text-paper transition hover:bg-accent hover:text-accent-ink sm:px-5"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -550,7 +550,9 @@ const Music = () => {
             />
             <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
               <p className="text-[15px] leading-relaxed text-ink-muted">
-                {yearTab} countdown - one album unlocks a day, like an advent calendar.
+                {isPastYear
+                  ? `${yearTab} Top Albums`
+                  : `${yearTab} countdown - one album unlocks a day, like an advent calendar.`}
               </p>
               <div className="flex items-center gap-4">
                 <span className="font-mono text-xs font-semibold uppercase tracking-[0.05em] text-accent">
@@ -572,25 +574,12 @@ const Music = () => {
                 "upcoming" in albumObject ? (
                   <div
                     key={`${albumObject.year}-${albumObject.rank}`}
-                    className="aspect-square rounded-lg border border-dashed border-line-muted bg-paper-muted p-2"
+                    className="relative aspect-square overflow-hidden rounded-lg shadow-[0_2px_0_rgba(0,0,0,0.14)]"
                   >
-                    <div className="relative flex h-full w-full items-center justify-center rounded-md">
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        className="text-ink-muted"
-                      >
-                        <rect x="4" y="10" width="16" height="10" rx="2" />
-                        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                      </svg>
-                      <span className="absolute bottom-1 right-1 font-mono text-[10px] font-semibold text-ink-muted">
-                        {albumObject.reveal_date}
-                      </span>
-                    </div>
+                    <GiftWrap day={26 - albumObject.rank} className="block h-full w-full" />
+                    <span className="absolute bottom-1.5 right-1.5 rounded border-[1.5px] border-[#19130d] bg-[#fffaf0] px-1.5 py-px font-mono text-[10px] font-semibold text-[#19130d]">
+                      {albumObject.reveal_date}
+                    </span>
                   </div>
                 ) : (
                   <button
