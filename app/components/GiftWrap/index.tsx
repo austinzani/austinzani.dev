@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 
 /**
  * A wrapped present shown in place of a countdown album that hasn't been
@@ -129,6 +129,29 @@ export const GIFT_WRAPS: Wrap[] = [
 /** Dec 1 gets the first wrap, Dec 2 the second, and so on. */
 export const wrapForDay = (day: number): Wrap =>
   GIFT_WRAPS[(((day - 1) % GIFT_WRAPS.length) + GIFT_WRAPS.length) % GIFT_WRAPS.length];
+
+type GiftPaperProps = {
+  /** Day of December the album unlocks (1–25). */
+  day: number;
+  /** How much to enlarge the pattern. */
+  scale?: number;
+  className?: string;
+  style?: CSSProperties;
+};
+
+/** Just the wrapping paper for a day, filling its box. Used as a backdrop. */
+export function GiftPaper({ day, scale = 5, className, style }: GiftPaperProps) {
+  const paperId = `gift-bg-${useId().replace(/:/g, "")}`;
+  const { paper } = wrapForDay(day);
+  return (
+    <svg className={className} style={style} aria-hidden="true">
+      <defs>{paper(paperId)}</defs>
+      <g transform={`scale(${scale})`}>
+        <rect width="100%" height="100%" fill={`url(#${paperId})`} />
+      </g>
+    </svg>
+  );
+}
 
 type GiftWrapProps = {
   /** Day of December the album unlocks (1–25). */

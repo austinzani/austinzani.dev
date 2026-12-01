@@ -1,6 +1,47 @@
 import { useState, useEffect, useRef } from "react";
 import { Database } from "../../../db_types";
 import IconButton from "../IconButton";
+import GiftWrap from "../GiftWrap";
+import { createNewDateInTimeZone } from "~/utils/helpers";
+
+/** "3d 4h", "6h 29m", "12m" until midnight Eastern on Dec `day`. */
+const formatUntil = (ms: number) => {
+  const mins = Math.ceil(ms / 60000);
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+};
+
+// Rendered client-side only so server and browser clocks can't disagree.
+const RevealCountdown = ({ year, day }: { year: number; day: number }) => {
+  const [label, setLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    const tick = () => {
+      // Both dates are Eastern wall-clock times, so the difference is right.
+      const now = createNewDateInTimeZone("America/New_York");
+      const ms = new Date(year, 11, day).getTime() - now.getTime();
+      setLabel(ms > 0 ? `Opens in ${formatUntil(ms)}` : "Opening now - refresh");
+    };
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, [year, day]);
+
+  if (!label) return null;
+  return (
+    <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-white">
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 2M10 2h4" />
+      </svg>
+      {label}
+    </span>
+  );
+};
 
 type AlbumRow = Database["public"]["Tables"]["albums_of_the_year"]["Row"];
 
@@ -61,36 +102,42 @@ const AlbumStorySlide = ({
   }, [album]);
 
   if (isComingSoon) {
+    if (!nextToReveal) return null;
+    const day = 26 - nextToReveal;
+    const weekday = new Date(year, 11, day).toLocaleDateString("en-US", {
+      weekday: "short",
+    });
+    const remaining = nextToReveal - 1;
+
     return (
       <div className="w-full max-w-[400px] flex flex-col items-center pointer-events-none">
         {/* Card - matches revealed album card style */}
         <div className="w-[75%] max-w-[320px] bg-white dark:bg-zinc-900 rounded-2xl shadow-xl overflow-hidden p-4">
-          {/* Festive placeholder */}
-          <div className="w-full aspect-square mb-3 relative">
-            <img
-              src="/images/christmas-present.svg"
-              alt="Coming soon gift"
-              className="rounded-lg w-full h-full"
-            />
+          <div className="w-full aspect-square mb-3 overflow-hidden rounded-lg shadow-md">
+            <GiftWrap day={day} className="block h-full w-full" />
           </div>
-
-          {/* Coming soon text inside card */}
           <div className="text-center">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-gray-400">
+              Still wrapped
+            </p>
             <h2 className="text-lg font-medium text-gray-900 dark:text-white">
-              Coming Soon!
+              Opens {weekday}, Dec {day}
             </h2>
           </div>
         </div>
 
         {/* Outside card text - matches revealed album style */}
-        {nextToReveal && (
-          <h1 className="text-xl font-bold text-center text-white mt-4 mb-2 drop-shadow-lg">
-            Album #{nextToReveal}
-          </h1>
-        )}
-        <p className="text-white/90 text-sm text-center drop-shadow">
-          Come back tomorrow to see the next album in Austin's {year} advent
+        <h1 className="text-xl font-bold text-center text-white mt-4 mb-2 drop-shadow-lg">
+          Album #{nextToReveal}
+        </h1>
+        <p className="text-white/90 text-sm leading-relaxed text-center drop-shadow">
+          Unwraps at midnight Eastern.
+          <br />
+          {remaining > 0
+            ? `${remaining} more to go in Austin's ${year} countdown.`
+            : `The last one in Austin's ${year} countdown.`}
         </p>
+        <RevealCountdown year={year} day={day} />
       </div>
     );
   }

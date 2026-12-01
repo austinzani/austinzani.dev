@@ -8,6 +8,7 @@ import { Database } from "../../db_types";
 import { createNewDateInTimeZone } from "~/utils/helpers";
 import AlbumStorySlide from "~/components/AlbumStorySlide";
 import StoryProgressDots from "~/components/StoryProgressDots";
+import { GiftPaper } from "~/components/GiftWrap";
 
 type UpcomingAlbum = {
   upcoming: true;
@@ -234,6 +235,15 @@ export default function MusicStory() {
             backgroundPosition: "center",
             filter: "blur(30px) brightness(0.6)",
           }}
+        />
+      )}
+
+      {/* Coming-soon slide: the next gift's paper, blurred like album art */}
+      {isOnComingSoonSlide && nextToReveal && (
+        <GiftPaper
+          day={26 - nextToReveal}
+          className="absolute -inset-16 h-[calc(100%+8rem)] w-[calc(100%+8rem)]"
+          style={{ filter: "blur(28px) brightness(0.55)" }}
         />
       )}
 
