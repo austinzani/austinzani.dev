@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLoaderData } from "@remix-run/react";
 import { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import AlbumModal, { AlbumModalDetails } from "~/components/AlbumModal";
@@ -65,6 +65,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const parsedYear = parseInt(year);
   const album = url.searchParams.get("album") || "";
   const parsedAlbum = parseInt(album);
+  const tab = url.searchParams.get("tab");
+  const sort = url.searchParams.get("sort");
   const preview =
     parsedYear && parsedAlbum
       ? getPreview(request, "top-25-album", { year: parsedYear, rank: parsedAlbum })
@@ -96,6 +98,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       music: null,
       year: null,
       album: null,
+      tab,
+      sort,
       yearList: null,
       top100: null,
       preview: await preview,
@@ -126,6 +130,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     music: music_response,
     year: parsedYear ? year : null,
     album: parsedAlbum && parsedAlbum < 26 ? album : null,
+    tab,
+    sort,
     yearList: topAlbums,
     top100: top_response,
     preview: await preview,
@@ -137,6 +143,26 @@ const mainTabs: Array<{ key: MainTab; value: string }> = [
   { key: "year", value: "Annual Countdown" },
   { key: "feed", value: "Feed" },
 ];
+
+const isMainTab = (value: string | null): value is MainTab =>
+  mainTabs.some((tab) => tab.key === value);
+
+const filterFromParam = (value: string | null): Filter =>
+  top100Filters.find((filter) => filter.key.toLowerCase() === value?.toLowerCase())?.key ??
+  "Tier";
+
+/**
+ * The query string for the page's current view, so a refresh or a back
+ * navigation lands in the same place. Defaults are left out to keep URLs short.
+ */
+const viewSearch = (mainTab: MainTab, yearTab: string, filter: Filter) => {
+  const params = new URLSearchParams();
+  if (mainTab === "year") params.set("year", yearTab);
+  else if (mainTab !== "top-100") params.set("tab", mainTab);
+  if (filter !== "Tier") params.set("sort", filter.toLowerCase());
+  const search = params.toString();
+  return search ? `?${search}` : "";
+};
 
 const top100Filters: Array<{ key: Filter; value: string }> = [
   { key: "Tier", value: "Tier" },
@@ -265,7 +291,7 @@ const isAnnualAlbum = (album: AnnualAlbum | UpcomingAlbum): album is AnnualAlbum
   !("upcoming" in album);
 
 const Music = () => {
-  const { album, error, music, top100, year, yearList } = useLoaderData<typeof loader>();
+  const { error, music, sort, tab, top100, year, yearList } = useLoaderData<typeof loader>();
   const hasLoadError = Boolean(error || !top100 || !yearList);
   const safeTop100 = top100 ?? [];
   const safeYearList = yearList ?? {};
@@ -275,9 +301,29 @@ const Music = () => {
     .map((year) => ({ key: year, value: year }));
   const initialYearTab = year ? year : yearTabs[0]?.key ?? String(new Date().getFullYear());
 
-  const [mainTab, setMainTab] = useState<MainTab>(year ? "year" : "top-100");
+  const [mainTab, setMainTab] = useState<MainTab>(
+    isMainTab(tab) ? tab : year ? "year" : "top-100"
+  );
   const [yearTab, setYearTab] = useState(initialYearTab);
-  const [top100Filter, setTop100Filter] = useState<Filter>(top100Filters[0].key);
+  const [top100Filter, setTop100Filter] = useState<Filter>(filterFromParam(sort));
+
+  // Mirror the view into the URL without a Remix navigation, so the loader
+  // doesn't refetch on every tab tap. Router state in history is preserved.
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const search = viewSearch(mainTab, yearTab, top100Filter);
+    if (search !== window.location.search) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${search}${window.location.hash}`
+      );
+    }
+  }, [mainTab, yearTab, top100Filter]);
   const [selectedAlbum, setSelectedAlbum] = useState<AlbumModalDetails | null>(null);
   const [shuffleStage, setShuffleStage] = useState<ShuffleStage>("closed");
   const [shuffleService, setShuffleService] = useState<ShuffleService | null>(null);

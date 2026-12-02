@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import type { IconName, IconPrefix } from "@fortawesome/fontawesome-svg-core";
+import Icon from "~/components/Icon";
 import LazyImage from "~/components/LazyImage";
 import Modal from "~/components/Modal";
 
@@ -18,15 +21,96 @@ type AlbumModalProps = {
   onClose: () => void;
 };
 
-const modalActionClassName =
-  "block w-full rounded-lg px-4 py-3 text-center font-mono text-xs font-semibold uppercase tracking-[0.04em] text-white";
+type Action = {
+  key: string;
+  label: string;
+  ariaLabel: string;
+  icon: IconName;
+  iconPrefix?: IconPrefix;
+  className: string;
+  href?: string;
+  onClick?: () => void;
+};
+
+const tileClassName =
+  "flex h-[52px] items-center justify-center rounded-[10px] transition active:scale-95";
 
 const AlbumModal = ({ album, onClose }: AlbumModalProps) => {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => setCopied(false), [album]);
+
   const shareUrl = album?.shareUrl?.startsWith("http")
     ? album.shareUrl
     : album?.shareUrl
-      ? `https://austinzani.dev${album.shareUrl}`
-      : null;
+    ? `https://austinzani.dev${album.shareUrl}`
+    : null;
+
+  // Prefer the native share sheet; copy the link where there isn't one.
+  const share = async () => {
+    if (!album || !shareUrl) return;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: `${album.title} by ${album.artist}`,
+          url: shareUrl,
+        });
+      } catch {
+        // Dismissing the sheet throws; nothing to do.
+      }
+      return;
+    }
+    await navigator.clipboard?.writeText(shareUrl);
+    setCopied(true);
+  };
+
+  const actions: Action[] = [];
+  if (album?.appleMusicUrl) {
+    actions.push({
+      key: "apple",
+      label: "Apple",
+      ariaLabel: "Listen on Apple Music",
+      icon: "apple",
+      iconPrefix: "fab",
+      className: "border-[1.5px] border-ink bg-surface text-ink",
+      href: album.appleMusicUrl,
+    });
+  }
+  if (album?.spotifyUrl) {
+    actions.push({
+      key: "spotify",
+      label: "Spotify",
+      ariaLabel: "Listen on Spotify",
+      icon: "spotify",
+      iconPrefix: "fab",
+      className: "bg-[#1DB954] text-black",
+      href: album.spotifyUrl,
+    });
+  }
+  if (album?.vinylUrl) {
+    actions.push({
+      key: "vinyl",
+      label: "Vinyl",
+      ariaLabel: "Buy on vinyl",
+      icon: "record-vinyl",
+      className: "bg-ink text-paper",
+      href: album.vinylUrl,
+    });
+  }
+  if (shareUrl) {
+    actions.push({
+      key: "share",
+      label: copied ? "Copied" : "Share",
+      ariaLabel: "Share this album",
+      icon: "arrow-up-from-bracket",
+      className: "bg-[#ff8200] text-[#19130d]",
+      onClick: share,
+    });
+  }
+
+  const columns = {
+    gridTemplateColumns: `repeat(${actions.length}, minmax(0, 1fr))`,
+  };
 
   return (
     <Modal isOpen={Boolean(album)} closeModal={onClose}>
@@ -52,54 +136,69 @@ const AlbumModal = ({ album, onClose }: AlbumModalProps) => {
                 {album.eyebrow}
               </p>
             ) : null}
-            <h2 className="font-display text-4xl leading-none">{album.title}</h2>
-            <p className="mt-2 text-sm font-medium text-ink-muted">{album.artist}</p>
+            <h2 className="font-display text-4xl leading-none">
+              {album.title}
+            </h2>
+            <p className="mt-2 text-sm font-medium text-ink-muted">
+              {album.artist}
+            </p>
             {album.blurb ? (
               <p className="mt-4 border-l-2 border-accent pl-3 text-sm leading-relaxed text-ink-muted">
                 {album.blurb}
               </p>
             ) : null}
-            <div className="mt-5 flex flex-col gap-2">
-              {album.appleMusicUrl ? (
-                <a
-                  href={album.appleMusicUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${modalActionClassName} bg-gradient-to-r from-[#e64d70] to-[#a13a6f]`}
+            {actions.length > 0 ? (
+              <div className="mt-5">
+                <div className="grid gap-2.5" style={columns}>
+                  {actions.map((action) =>
+                    action.href ? (
+                      <a
+                        key={action.key}
+                        href={action.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={action.ariaLabel}
+                        className={`${tileClassName} ${action.className}`}
+                      >
+                        <Icon
+                          name={action.icon}
+                          prefix={action.iconPrefix}
+                          className="h-6 w-6"
+                        />
+                      </a>
+                    ) : (
+                      <button
+                        key={action.key}
+                        type="button"
+                        onClick={action.onClick}
+                        aria-label={action.ariaLabel}
+                        className={`${tileClassName} ${action.className}`}
+                      >
+                        <Icon
+                          name={action.icon}
+                          prefix={action.iconPrefix}
+                          className="h-6 w-6"
+                        />
+                      </button>
+                    )
+                  )}
+                </div>
+                <div
+                  className="mt-1.5 grid gap-2.5 text-center"
+                  style={columns}
+                  aria-hidden="true"
                 >
-                  Listen on Apple Music
-                </a>
-              ) : null}
-              {album.spotifyUrl ? (
-                <a
-                  href={album.spotifyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${modalActionClassName} bg-[#1DB954]`}
-                >
-                  Listen on Spotify
-                </a>
-              ) : null}
-              {album.vinylUrl ? (
-                <a
-                  href={album.vinylUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${modalActionClassName} bg-ink`}
-                >
-                  Buy on Vinyl
-                </a>
-              ) : null}
-              {shareUrl ? (
-                <button
-                  type="button"
-                  onClick={() => navigator.clipboard?.writeText(shareUrl)}
-                  className="rounded-lg border-[1.5px] border-line px-4 py-3 text-center font-mono text-xs font-semibold uppercase tracking-[0.04em] text-ink hover:bg-paper-muted"
-                >
-                  Copy Share Link
-                </button>
-              ) : null}
-            </div>
+                  {actions.map((action) => (
+                    <span
+                      key={action.key}
+                      className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-muted"
+                    >
+                      {action.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
