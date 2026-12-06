@@ -88,9 +88,15 @@ export function transformDriverStandings(payload, fetchedFrom) {
   return { sportKey: "f1", fetchedFrom, entities };
 }
 
+// Jolpica blocks default user agents (Node's fetch sends "node") since
+// Aug 2026, which surfaces as a Cloudflare HTTP 403 from cloud hosts like
+// GitHub Actions. It asks for "AppName/version":
+// https://github.com/jolpica/jolpica-f1/discussions/386
+const USER_AGENT = "TourDeSportIngest/1.0";
+
 async function getJson(url) {
   const response = await fetch(url, {
-    headers: { accept: "application/json" },
+    headers: { accept: "application/json", "user-agent": USER_AGENT },
   });
   if (!response.ok) {
     throw new Error(`f1: GET ${url} → HTTP ${response.status}`);
