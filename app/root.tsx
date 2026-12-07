@@ -7,6 +7,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLoaderData,
+  useMatches,
 } from "@remix-run/react";
 import { Analytics } from "@vercel/analytics/remix";
 import { Theme } from "~/utils/theme-provider";
@@ -75,25 +76,39 @@ function App() {
   const [accent] = useAccent();
   const data = useLoaderData<LoaderData>();
 
+  // A route with `handle.immersive` (the album story) is a full-screen page:
+  // no site header or zine background, and the body takes the route's
+  // `pageColor`, which Safari also uses to tint its toolbars.
+  const immersive = useMatches().find(
+    (m) => (m.handle as { immersive?: boolean } | undefined)?.immersive
+  );
+  const pageColor = (immersive?.data as { pageColor?: string } | undefined)?.pageColor;
+
   return (
     <html
       lang="en"
       data-accent={accent}
-      className={`w-full h-full overflow-x-hidden ${theme || ""}`}
+      // Story pages clip instead of hide: `overflow: hidden` here and on the
+      // body would stop the story's sticky share dock from sticking.
+      className={`w-full h-full ${immersive ? "overflow-x-clip" : "overflow-x-hidden"} ${theme || ""}`}
     >
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
+        {pageColor ? <meta name="theme-color" content={pageColor} /> : null}
         <Meta />
         <Links />
         <NonFlashOfWrongThemeEls ssrTheme={Boolean(data.theme)} />
       </head>
       <body
         className={
-          "zine-page min-h-screen w-full overflow-x-hidden bg-paper text-ink font-body transition-colors"
+          immersive
+            ? "min-h-screen w-full overflow-x-clip font-body"
+            : "zine-page min-h-screen w-full overflow-x-hidden bg-paper text-ink font-body transition-colors"
         }
+        style={pageColor ? { backgroundColor: pageColor } : undefined}
       >
-        <NavHeader memojiIndex={data.navMemojiIndex} />
+        {immersive ? null : <NavHeader memojiIndex={data.navMemojiIndex} />}
         <main className="w-full">
           <Outlet />
         </main>

@@ -1,311 +1,147 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { LoaderFunctionArgs, MetaFunction, redirect } from "@remix-run/node";
-import { useLoaderData, useNavigate } from "@remix-run/react";
+import { useCallback, useEffect, useRef } from "react";
+import { LoaderFunctionArgs, redirect } from "@remix-run/node";
+import { useLoaderData } from "@remix-run/react";
 import supabase from "~/utils/supabase";
 import { getPreview } from "~/og/index.server";
 import { previewMeta } from "~/og/meta";
-import { Database } from "../../db_types";
 import { createNewDateInTimeZone } from "~/utils/helpers";
-import AlbumStorySlide from "~/components/AlbumStorySlide";
-import StoryProgressDots from "~/components/StoryProgressDots";
-import { GiftPaper } from "~/components/GiftWrap";
-
-type UpcomingAlbum = {
-  upcoming: true;
-  rank: number;
-  reveal_date: string;
-  year: number;
-};
-
-type AlbumRow = Database["public"]["Tables"]["albums_of_the_year"]["Row"];
-
-const hideUpcomingAlbums = (album: AlbumRow): AlbumRow | UpcomingAlbum => {
-  const today = createNewDateInTimeZone("America/New_York");
-  const todayDelta = 25 - today.getDate();
-  const upcomingAlbum: UpcomingAlbum = {
-    upcoming: true,
-    rank: album.rank,
-    reveal_date: `Dec ${26 - album.rank}`,
-    year: album.year,
-  };
-  // If the album is from the current year and it is not December, show the upcoming album
-  if (today.getFullYear() == album.year && today.getMonth() != 11) {
-    return upcomingAlbum;
-    // Else if the album rank is greater than the days left till Christmas, show the upcoming album
-  } else if (album.rank > todayDelta) {
-    return album;
-    // Else show the album
-  } else {
-    return upcomingAlbum;
-  }
-};
+import { countdownRevealDay, isCountdownAlbumRevealed } from "~/utils/album-of-the-year";
+import { storyPanel } from "~/utils/story-panel";
+import { wrapForDay } from "~/components/GiftWrap";
+import { StoryAlbumPage, StoryGiftPage } from "~/components/StoryPage";
 
 export const meta = previewMeta();
 
+/**
+ * The story is a page of its own, not an overlay: the root layout drops the
+ * site header and paints the body in `pageColor`, which Safari also uses for
+ * its toolbars (and the iPhone Duo's side strip).
+ */
+export const handle = { immersive: true };
+
+/**
+ * One album per page. The slides run from #25 to the most recent reveal, then
+ * a wrapped gift for the next album while the countdown is still going.
+ */
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
-  const year = params.year;
-  const url = new URL(request.url);
-  const albumParam = url.searchParams.get("album");
+  const year = Number(params.year);
+  if (!Number.isInteger(year)) return redirect("/music");
 
-  // Validate year parameter
-  if (!year || isNaN(parseInt(year))) {
-    return redirect("/music");
-  }
+  const albumParam = new URL(request.url).searchParams.get("album");
+  const requestedRank = albumParam ? parseInt(albumParam) : NaN;
 
-  const parsedYear = parseInt(year);
-
-  // Fetch albums for this year
   const { data: albums, error } = await supabase
     .from("albums_of_the_year")
     .select("*")
-    .eq("year", parsedYear)
-    .order("rank", { ascending: true })
+    .eq("year", year)
+    .order("rank", { ascending: false })
     .limit(25);
 
-  if (error || !albums || albums.length === 0) {
-    return redirect("/music");
-  }
+  if (error || !albums || albums.length === 0) return redirect("/music");
 
-  // Apply hide logic for current year
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const processedAlbums = albums.map((album) =>
-    album.year === currentYear ? hideUpcomingAlbums(album) : album
-  );
+  const now = createNewDateInTimeZone("America/New_York");
+  const revealed = albums.filter((a) => isCountdownAlbumRevealed(a.year, a.rank, now));
+  const hiddenRanks = albums.filter((a) => !revealed.includes(a)).map((a) => a.rank);
+  const giftRank = hiddenRanks.length > 0 ? Math.max(...hiddenRanks) : null;
 
-  // Separate revealed and upcoming albums
-  const revealedAlbums = processedAlbums.filter(
-    (album) => !("upcoming" in album)
-  ) as AlbumRow[];
-  const upcomingAlbums = processedAlbums.filter(
-    (album) => "upcoming" in album
-  ) as UpcomingAlbum[];
+  const slides = [...revealed.map((a) => a.rank), ...(giftRank ? [giftRank] : [])];
+  let index = slides.indexOf(requestedRank);
+  // A link to an album that hasn't opened yet lands on the wrapped gift.
+  if (index < 0) index = hiddenRanks.includes(requestedRank) ? slides.length - 1 : 0;
 
-  // Sort revealed albums from rank 25 down to 1 (so we start with 25)
-  revealedAlbums.sort((a, b) => b.rank - a.rank);
+  const rank = slides[index];
+  const album = revealed.find((a) => a.rank === rank) ?? null;
+  const next = revealed.find((a) => a.rank === slides[index + 1]) ?? null;
+  const href = (r: number) => `/music/story/${year}?album=${r}`;
+  const panel = album ? storyPanel(album.panel_color) : null;
 
-  // Determine initial slide index
-  let initialSlide = 0;
-  if (albumParam) {
-    const targetRank = parseInt(albumParam);
-    if (!isNaN(targetRank)) {
-      const foundIndex = revealedAlbums.findIndex((a) => a.rank === targetRank);
-      if (foundIndex !== -1) {
-        initialSlide = foundIndex;
-      }
-    }
-  }
-
-  // Find next album to reveal (highest rank among upcoming, since we reveal 25->1)
-  const nextToReveal = upcomingAlbums.length > 0
-    ? Math.max(...upcomingAlbums.map((a) => a.rank))
-    : null;
-
-  // Determine current album for meta tags
-  const currentAlbum = revealedAlbums[initialSlide] || (upcomingAlbums.length > 0 ? upcomingAlbums[0] : null);
-
-  // A requested album that hasn't opened yet gets the wrapped-gift card.
-  const requestedRank = albumParam ? parseInt(albumParam) : NaN;
-  const preview = await (requestedRank
-    ? getPreview(request, "top-25-album", { year: parsedYear, rank: requestedRank })
-    : getPreview(request, "top-25", { year: parsedYear }));
+  const preview = await (Number.isFinite(requestedRank)
+    ? getPreview(request, "top-25-album", { year, rank: requestedRank })
+    : getPreview(request, "top-25", { year }));
 
   return {
     preview,
-    year: parsedYear,
-    revealedAlbums,
-    hasUpcoming: upcomingAlbums.length > 0,
-    nextToReveal,
-    initialSlide,
-    currentAlbum,
+    year,
+    total: slides.length,
+    index,
+    // Only revealed albums are sent to the browser.
+    album,
+    giftRank: album ? null : rank,
+    panel,
+    pageColor: panel ? panel.panel : wrapForDay(countdownRevealDay(rank)).base,
+    prevHref: index > 0 ? href(slides[index - 1]) : null,
+    nextHref: index < slides.length - 1 ? href(slides[index + 1]) : null,
+    nextArt: next?.album_art_url ?? null,
+    closeHref: `/music?year=${year}`,
+    shareUrl: `https://austinzani.dev${href(rank)}`,
   };
 };
 
+const MIN_SWIPE = 50;
+
 export default function MusicStory() {
-  const { year, revealedAlbums, hasUpcoming, nextToReveal, initialSlide } =
-    useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const data = useLoaderData<typeof loader>();
+  const { prevHref, nextHref, nextArt, closeHref } = data;
 
-  const [currentSlide, setCurrentSlide] = useState(initialSlide);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-  const [touchEnd, setTouchEnd] = useState<number | null>(null);
-
-  // Total slides = revealed albums + 1 if there are upcoming albums
-  const totalSlides = revealedAlbums.length + (hasUpcoming ? 1 : 0);
-  const isOnComingSoonSlide = hasUpcoming && currentSlide === revealedAlbums.length;
-
-  // Current album (null if on coming soon slide)
-  const currentAlbum = isOnComingSoonSlide ? null : revealedAlbums[currentSlide];
-
-  // Navigation functions
+  // Each slide is a full page load, not a client-side navigation: Safari only
+  // re-reads the colour under its address bar when a document loads, so a
+  // client transition would leave the previous album's colour there.
+  // `replace` keeps slides out of history, so Back leaves the story.
+  const goPrev = useCallback(
+    () => (prevHref ? window.location.replace(prevHref) : window.location.assign(closeHref)),
+    [prevHref, closeHref]
+  );
   const goNext = useCallback(() => {
-    if (currentSlide < totalSlides - 1) {
-      setCurrentSlide((prev) => prev + 1);
-    }
-  }, [currentSlide, totalSlides]);
+    if (nextHref) window.location.replace(nextHref);
+  }, [nextHref]);
 
-  const goPrev = useCallback(() => {
-    if (currentSlide > 0) {
-      setCurrentSlide((prev) => prev - 1);
-    } else {
-      // At first slide, go back to music page
-      navigate(`/music?year=${year}`);
-    }
-  }, [currentSlide, navigate, year]);
-
-  const goToSlide = useCallback((index: number) => {
-    if (index >= 0 && index < totalSlides) {
-      setCurrentSlide(index);
-    }
-  }, [totalSlides]);
-
-  // Keyboard navigation
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      switch (e.key) {
-        case "ArrowRight":
-        case "ArrowDown":
-          e.preventDefault();
-          goNext();
-          break;
-        case "ArrowLeft":
-        case "ArrowUp":
-          e.preventDefault();
-          goPrev();
-          break;
-        case "Escape":
-          navigate(`/music?year=${year}`);
-          break;
-      }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") goNext();
+      else if (e.key === "ArrowLeft") goPrev();
+      else if (e.key === "Escape") window.location.assign(closeHref);
     };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [goNext, goPrev, closeHref]);
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goNext, goPrev, navigate, year]);
+  // Warm the next cover so tapping through feels instant.
+  useEffect(() => {
+    if (nextArt) new Image().src = nextArt;
+  }, [nextArt]);
 
-  // Touch/swipe handling
-  const minSwipeDistance = 50;
-
+  // Horizontal swipes page through; vertical drags are left to scrolling.
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
-    setTouchEnd(null);
-    setTouchStart(e.targetTouches[0].clientX);
+    touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < MIN_SWIPE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0) goNext();
+    else goPrev();
   };
 
-  const onTouchMove = (e: React.TouchEvent) => {
-    setTouchEnd(e.targetTouches[0].clientX);
-  };
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
-
-    const distance = touchStart - touchEnd;
-    const isSwipe = Math.abs(distance) > minSwipeDistance;
-
-    if (isSwipe) {
-      if (distance > 0) {
-        // Swipe left = next
-        goNext();
-      } else {
-        // Swipe right = prev
-        goPrev();
-      }
-    }
-
-    setTouchStart(null);
-    setTouchEnd(null);
-  };
-
-  // Get background image URL
-  const backgroundUrl = currentAlbum?.album_art_url || "";
+  const chrome = { total: data.total, current: data.index, closeHref };
 
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-hidden bg-black"
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-    >
-      {/* Blurred background */}
-      {backgroundUrl && (
-        <div
-          className="absolute inset-0 scale-110"
-          style={{
-            backgroundImage: `url(${backgroundUrl})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            filter: "blur(30px) brightness(0.6)",
-          }}
+    <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {data.album && data.panel ? (
+        <StoryAlbumPage
+          {...chrome}
+          album={data.album}
+          panel={data.panel}
+          shareUrl={data.shareUrl}
+          onPrev={goPrev}
+          onNext={goNext}
         />
-      )}
-
-      {/* Coming-soon slide: the next gift's paper, blurred like album art */}
-      {isOnComingSoonSlide && nextToReveal && (
-        <GiftPaper
-          day={26 - nextToReveal}
-          className="absolute -inset-16 h-[calc(100%+8rem)] w-[calc(100%+8rem)]"
-          style={{ filter: "blur(28px) brightness(0.55)" }}
-        />
-      )}
-
-      {/* Close button - positioned in top right of full screen */}
-      <button
-        onClick={() => navigate(`/music?year=${year}`)}
-        className="absolute right-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-white/50 bg-black/30 text-white/80 transition-colors hover:border-white hover:text-white"
-        aria-label="Close story"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          strokeWidth={2}
-          stroke="currentColor"
-          className="w-6 h-6"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </svg>
-      </button>
-
-      {/* Main content container - mobile width, centered */}
-      <div className="relative z-10 h-full w-full max-w-[500px] mx-auto flex flex-col">
-        {/* Progress dots */}
-        <div className="pt-4 px-4 relative z-20">
-          <StoryProgressDots
-            totalDots={totalSlides}
-            currentIndex={currentSlide}
-            onDotClick={goToSlide}
-          />
-        </div>
-
-        {/* Slide content - higher z-index than tap zones, constrained to not overflow */}
-        <div className="flex-1 flex items-center justify-center px-4 py-6 relative z-20 pointer-events-none min-h-0 overflow-hidden">
-          <AlbumStorySlide
-            album={currentAlbum}
-            isComingSoon={isOnComingSoonSlide}
-            nextToReveal={nextToReveal}
-            year={year}
-          />
-        </div>
-
-        {/* Tap zones for navigation - lower z-index */}
-        <div className="absolute inset-0 flex z-10">
-          {/* Left tap zone (back) */}
-          <div
-            className="w-[30%] h-full cursor-pointer pointer-events-auto"
-            onClick={goPrev}
-            aria-label="Previous album"
-          />
-          {/* Right tap zone (forward) */}
-          <div
-            className="w-[70%] h-full cursor-pointer pointer-events-auto"
-            onClick={goNext}
-            aria-label="Next album"
-          />
-        </div>
-      </div>
+      ) : data.giftRank ? (
+        <StoryGiftPage {...chrome} rank={data.giftRank} year={data.year} onPrev={goPrev} />
+      ) : null}
     </div>
   );
 }

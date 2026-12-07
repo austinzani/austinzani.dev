@@ -43,6 +43,7 @@ export type Database = {
           blurb: string | null
           created_at: string
           id: number
+          panel_color: string | null
           rank: number
           spotify_link: string
           vinyl_link: string | null
@@ -56,6 +57,7 @@ export type Database = {
           blurb?: string | null
           created_at?: string
           id?: number
+          panel_color?: string | null
           rank: number
           spotify_link: string
           vinyl_link?: string | null
@@ -69,6 +71,7 @@ export type Database = {
           blurb?: string | null
           created_at?: string
           id?: number
+          panel_color?: string | null
           rank?: number
           spotify_link?: string
           vinyl_link?: string | null

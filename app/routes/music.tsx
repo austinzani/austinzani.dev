@@ -606,6 +606,8 @@ const Music = () => {
                 </span>
                 <Link
                   to={`/music/story/${yearTab}`}
+                  // Full load so Safari tints its toolbar with the story's colour.
+                  reloadDocument
                   className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-line px-4 py-2 font-mono text-xs font-semibold uppercase tracking-[0.04em] hover:bg-paper-muted"
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">

@@ -31,8 +31,11 @@ const Modal = ({ isOpen, closeModal, children }: ModalProps) => {
             {isOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden px-4">
                     <div className="fixed inset-0 transition-opacity">
+                        {/* A translucent background colour, not opacity: Safari
+                            tints its toolbars (and the iPhone Duo side strip)
+                            from this colour, and ignores opacity. */}
                         <div
-                            className="absolute inset-0 bg-black opacity-50"
+                            className="absolute inset-0 bg-black/50"
                             onClick={closeModal}
                         ></div>
                     </div>

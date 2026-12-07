@@ -7,6 +7,8 @@ import { useId, type CSSProperties } from "react";
 
 type Wrap = {
   name: string;
+  /** The paper's main colour, for solid fills around a patterned area. */
+  base: string;
   ribbon: string;
   shade: string;
   paper: (id: string) => JSX.Element;
@@ -20,6 +22,7 @@ const INK = "#19130d";
 export const GIFT_WRAPS: Wrap[] = [
   {
     name: "Candy stripe",
+    base: RED,
     ribbon: GREEN,
     shade: "#0a5428",
     paper: (id) => (
@@ -31,6 +34,7 @@ export const GIFT_WRAPS: Wrap[] = [
   },
   {
     name: "Polka dot",
+    base: GREEN,
     ribbon: RED,
     shade: "#8e1b1b",
     paper: (id) => (
@@ -43,6 +47,7 @@ export const GIFT_WRAPS: Wrap[] = [
   },
   {
     name: "Records",
+    base: RED,
     ribbon: CREAM,
     shade: INK,
     paper: (id) => (
@@ -57,6 +62,7 @@ export const GIFT_WRAPS: Wrap[] = [
   },
   {
     name: "Gingham",
+    base: CREAM,
     ribbon: GREEN,
     shade: "#0a5428",
     paper: (id) => (
@@ -69,6 +75,7 @@ export const GIFT_WRAPS: Wrap[] = [
   },
   {
     name: "Snowflake",
+    base: "#1d2b4f",
     ribbon: "#e0b043",
     shade: "#9a7416",
     paper: (id) => (
@@ -86,6 +93,7 @@ export const GIFT_WRAPS: Wrap[] = [
   },
   {
     name: "Music notes",
+    base: CREAM,
     ribbon: RED,
     shade: "#8e1b1b",
     paper: (id) => (
@@ -103,6 +111,7 @@ export const GIFT_WRAPS: Wrap[] = [
   },
   {
     name: "Ice stars",
+    base: "#d6e6f2",
     ribbon: RED,
     shade: "#8e1b1b",
     paper: (id) => (
@@ -115,6 +124,7 @@ export const GIFT_WRAPS: Wrap[] = [
   },
   {
     name: "Zigzag",
+    base: GREEN,
     ribbon: CREAM,
     shade: "#0a5428",
     paper: (id) => (
@@ -199,6 +209,39 @@ export default function GiftWrap({ day, className }: GiftWrapProps) {
         fill="none"
         stroke={shade}
         strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeOpacity=".7"
+      />
+      <rect x="53" y="53" width="14" height="14" rx="4" {...ribbonStroke} />
+    </svg>
+  );
+}
+
+type GiftBowProps = {
+  /** Day of December the album unlocks (1–25). */
+  day: number;
+  className?: string;
+  style?: CSSProperties;
+};
+
+/**
+ * The bow and its tails on their own, for laying over full-size ribbons. The
+ * knot sits at (36, 26) in the 72×64 viewBox.
+ */
+export function GiftBow({ day, className, style }: GiftBowProps) {
+  const { ribbon, shade } = wrapForDay(day);
+  const ribbonStroke = { fill: ribbon, stroke: shade, strokeWidth: 1.5, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="24 34 72 64" className={className} style={style} aria-hidden="true">
+      <path d="M57 64 46 90l7-2.5 3.5 6.5L61 66z" {...ribbonStroke} />
+      <path d="M63 64l11 26-7-2.5-3.5 6.5L59 66z" {...ribbonStroke} />
+      <path d="M60 60C47 40 27 38 30 53c2.5 11 17 11 30 7z" {...ribbonStroke} />
+      <path d="M60 60C73 40 93 38 90 53c-2.5 11-17 11-30 7z" {...ribbonStroke} />
+      <path
+        d="M54 56C47 47 39 46 37 51M66 56C73 47 81 46 83 51"
+        fill="none"
+        stroke={shade}
+        strokeWidth="1.2"
         strokeLinecap="round"
         strokeOpacity=".7"
       />
