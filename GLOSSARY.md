@@ -53,3 +53,31 @@ The commissioner action that freezes a season's tiers and RNG seed before the dr
 
 **Cutoff Date**:
 The single per-season date that decides, for each sport, whether scoring reads live standings or the most recent completed season.
+
+### Hot Dog Punishment
+
+**Hot Dog Punishment**:
+The constitution's penalty (§7.2) for the regular season's last-place finisher: a hot dog at every meal, each one documented on video, until they reach the Chestnut Number.
+
+**Glizzy Gobbler**:
+The manager serving a Sentence: the regular season's last-place finisher.
+_Avoid_: loser (that's the Toilet Bowl loser, a different person), convict
+
+**Chestnut Number**:
+How many hot dogs Joey Chestnut ate to win that year's Nathan's 4th of July contest (66 in 2026). The total the Glizzy Gobbler must reach.
+_Avoid_: target
+
+**Sentence**:
+One Glizzy Gobbler's run of the Hot Dog Punishment. It starts with their first Dog Log and ends when their total reaches the Chestnut Number.
+
+**Dog Log**:
+One video of the Glizzy Gobbler eating, with how many hot dogs it shows. Videos only; never a photo.
+
+**Meal Window**:
+One of the three daily spans, Eastern time: breakfast 5am–11am, lunch 11am–4pm, dinner 4pm–11pm. A Dog Log belongs to whichever window it arrives in; one arriving outside every window counts toward the total but fills no window.
+
+**Missed Meal**:
+A Meal Window, after the Sentence has started, that closed with no Dog Log. It is publicly shamed and adds no penalty; a later Dog Log still counts but never fills it.
+
+**League Chat**:
+The league's main Discord channel, where the league bot posts Dog Logs, Missed Meals and the Sentence's end. It is renamed often.

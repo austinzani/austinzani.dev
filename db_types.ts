@@ -79,6 +79,65 @@ export type Database = {
         }
         Relationships: []
       }
+      dog_log: {
+        Row: {
+          created_at: string
+          discord_message_id: string | null
+          dog_count: number
+          duration_seconds: number | null
+          id: number
+          meal: string | null
+          meal_date: string
+          original_path: string | null
+          poster_path: string | null
+          sentence_id: number
+          status: string
+          struck_at: string | null
+          submitted_at: string
+          video_path: string | null
+        }
+        Insert: {
+          created_at?: string
+          discord_message_id?: string | null
+          dog_count: number
+          duration_seconds?: number | null
+          id?: number
+          meal?: string | null
+          meal_date?: string
+          original_path?: string | null
+          poster_path?: string | null
+          sentence_id: number
+          status?: string
+          struck_at?: string | null
+          submitted_at?: string
+          video_path?: string | null
+        }
+        Update: {
+          created_at?: string
+          discord_message_id?: string | null
+          dog_count?: number
+          duration_seconds?: number | null
+          id?: number
+          meal?: string | null
+          meal_date?: string
+          original_path?: string | null
+          poster_path?: string | null
+          sentence_id?: number
+          status?: string
+          struck_at?: string | null
+          submitted_at?: string
+          video_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dog_log_sentence_id_fkey"
+            columns: ["sentence_id"]
+            isOneToOne: false
+            referencedRelation: "hot_dog_sentence"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game: {
         Row: {
           away_score: number | null
@@ -149,6 +208,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "manager"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      hot_dog_sentence: {
+        Row: {
+          chestnut_number: number
+          completed_at: string | null
+          created_at: string
+          id: number
+          manager_id: number
+          season: number
+          started_at: string | null
+        }
+        Insert: {
+          chestnut_number: number
+          completed_at?: string | null
+          created_at?: string
+          id?: number
+          manager_id: number
+          season: number
+          started_at?: string | null
+        }
+        Update: {
+          chestnut_number?: number
+          completed_at?: string | null
+          created_at?: string
+          id?: number
+          manager_id?: number
+          season?: number
+          started_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hot_dog_sentence_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "manager"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hot_dog_sentence_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "season"
+            referencedColumns: ["year"]
           },
         ]
       }
@@ -263,23 +367,61 @@ export type Database = {
       manager: {
         Row: {
           created_at: string
+          discord_user_id: string | null
           id: number
           is_active: boolean
           name: string
         }
         Insert: {
           created_at?: string
+          discord_user_id?: string | null
           id?: number
           is_active?: boolean
           name: string
         }
         Update: {
           created_at?: string
+          discord_user_id?: string | null
           id?: number
           is_active?: boolean
           name?: string
         }
         Relationships: []
+      }
+      missed_meal: {
+        Row: {
+          discord_message_id: string | null
+          id: number
+          meal: string
+          meal_date: string
+          sentence_id: number
+          shamed_at: string
+        }
+        Insert: {
+          discord_message_id?: string | null
+          id?: number
+          meal: string
+          meal_date: string
+          sentence_id: number
+          shamed_at?: string
+        }
+        Update: {
+          discord_message_id?: string | null
+          id?: number
+          meal?: string
+          meal_date?: string
+          sentence_id?: number
+          shamed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "missed_meal_sentence_id_fkey"
+            columns: ["sentence_id"]
+            isOneToOne: false
+            referencedRelation: "hot_dog_sentence"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       music_history: {
         Row: {
@@ -1097,6 +1239,11 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      hot_dog_is_original_path: {
+        Args: { p_path: string; p_sentence_id: number }
+        Returns: boolean
+      }
+      hot_dog_object_exists: { Args: { p_path: string }; Returns: boolean }
       manager_seasons: {
         Args: { manager_id: number }
         Returns: Database["public"]["CompositeTypes"]["manager_season_object"][]

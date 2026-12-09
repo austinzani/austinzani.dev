@@ -25,3 +25,23 @@ export function createSupabaseServerClient(accessToken?: string) {
     options
   );
 }
+
+/**
+ * Creates a privileged Supabase client with the service-role key. It bypasses
+ * RLS, so use it only after the request has been authorized, and only for
+ * what the user's own client can't do (e.g. issuing signed upload URLs).
+ */
+export function createSupabaseServiceClient() {
+  const url = process.env.SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !serviceRoleKey) {
+    throw new Error(
+      "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set for privileged Supabase access."
+    );
+  }
+
+  return createClient<Database>(url, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
