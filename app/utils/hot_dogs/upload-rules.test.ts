@@ -33,8 +33,8 @@ describe("Dog Log upload rules", () => {
     expect(parseDogCount(raw)).toBe(expected);
   });
 
-  it("accepts a video up to 3 minutes and 500MB", () => {
-    expect(checkVideoFile({ type: "video/quicktime", size: 500 * MB, durationSeconds: 180 })).toBeNull();
+  it("accepts a video up to 10 minutes and 500MB", () => {
+    expect(checkVideoFile({ type: "video/quicktime", size: 500 * MB, durationSeconds: 600 })).toBeNull();
   });
 
   it("lets a video through when the browser can't read its length", () => {
@@ -45,7 +45,7 @@ describe("Dog Log upload rules", () => {
   it.each([
     [{ type: "image/jpeg", size: MB, durationSeconds: null }, /video/i],
     [{ type: "video/mp4", size: 500 * MB + 1, durationSeconds: 10 }, /500MB/],
-    [{ type: "video/mp4", size: MB, durationSeconds: 180.5 }, /3 minutes/],
+    [{ type: "video/mp4", size: MB, durationSeconds: 600.5 }, /10 minutes/],
   ])("rejects %j", (file, message) => {
     expect(checkVideoFile(file)).toMatch(message);
   });

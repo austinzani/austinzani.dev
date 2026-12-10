@@ -5,7 +5,7 @@
 
 export const HOT_DOG_BUCKET = "hot-dogs";
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
-export const MAX_VIDEO_SECONDS = 180;
+export const MAX_VIDEO_SECONDS = 600;
 export const MIN_DOG_COUNT = 1;
 export const MAX_DOG_COUNT = 10;
 
@@ -56,7 +56,7 @@ export function checkVideoFile(file: {
     return null;
   }
   if (file.durationSeconds > MAX_VIDEO_SECONDS) {
-    return "That video is over 3 minutes. Trim it or record a shorter one.";
+    return "That video is over 10 minutes. Trim it or record a shorter one.";
   }
   return null;
 }

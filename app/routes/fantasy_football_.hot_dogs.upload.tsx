@@ -471,7 +471,7 @@ function UploadForm({ data }: { data: GobblerData }) {
             <span className="text-[15px] font-bold">
               {checkingFile ? "Checking video…" : file ? file.name : "Record or choose a video"}
             </span>
-            <span className="text-xs text-ink-muted">Video only · up to 3 min · 500MB</span>
+            <span className="text-xs text-ink-muted">Video only · up to 10 min · 500MB</span>
           </span>
           <input
             ref={fileInput}
