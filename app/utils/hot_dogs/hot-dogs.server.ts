@@ -66,7 +66,7 @@ async function loadView(
   const [dogLogs, missedMeals] = await Promise.all([
     member.supabase
       .from("dog_log")
-      .select("id, dog_count, submitted_at, meal, meal_date, status")
+      .select("id, dog_count, submitted_at, meal, meal_date, status, struck_at")
       .eq("sentence_id", sentence.id),
     member.supabase
       .from("missed_meal")
@@ -100,6 +100,33 @@ export async function loadHotDogGate(
   request: Request
 ): Promise<{ member: FantasyMemberContext; gate: HotDogGate }> {
   const member = await requireFantasyMember(request);
+  const sentence = await loadCurrentSentence(member);
+
+  if (!sentence) {
+    return { member, gate: { kind: "none" } };
+  }
+
+  if (sentence.completedAt !== null) {
+    return {
+      member,
+      gate: { kind: "served", sentence, view: await loadView(member, sentence) },
+    };
+  }
+
+  if (member.membership.manager_id !== sentence.managerId) {
+    return { member, gate: { kind: "not-yours", sentence } };
+  }
+
+  return {
+    member,
+    gate: { kind: "gobbler", sentence, view: await loadView(member, sentence) },
+  };
+}
+
+/** The open Sentence, or failing that the most recent one. */
+async function loadCurrentSentence(
+  member: FantasyMemberContext
+): Promise<HotDogSentence | null> {
   const { data, error } = await member.supabase
     .from("hot_dog_sentence")
     .select(
@@ -117,27 +144,118 @@ export async function loadHotDogGate(
   const rows = (data ?? []) as SentenceRow[];
   const row = rows.find((candidate) => candidate.completed_at === null) ?? rows[0];
 
-  if (!row) {
-    return { member, gate: { kind: "none" } };
+  return row ? toSentence(row) : null;
+}
+
+/** Signed gallery links last an hour; reloading the page issues new ones. */
+const GALLERY_URL_TTL_SECONDS = 60 * 60;
+
+export type DogLogMedia = {
+  videoUrl: string | null;
+  posterUrl: string | null;
+  /** Video length in seconds; null when unknown. */
+  durationSeconds: number | null;
+};
+
+export type SentenceGallery = {
+  sentence: HotDogSentence;
+  view: SentenceView;
+  /** Signed links for ready Dog Logs, keyed by Dog Log id. */
+  media: Record<number, DogLogMedia>;
+};
+
+/**
+ * Everything the members-only Sentence gallery shows. The member gate runs
+ * first; then the member's own client signs the ready videos and posters
+ * (storage RLS lets league members read the hot-dogs bucket).
+ */
+export async function loadSentenceGallery(
+  request: Request
+): Promise<{ member: FantasyMemberContext; gallery: SentenceGallery | null }> {
+  const member = await requireFantasyMember(request);
+  const sentence = await loadCurrentSentence(member);
+  if (!sentence) return { member, gallery: null };
+
+  const [dogLogs, missedMeals] = await Promise.all([
+    member.supabase
+      .from("dog_log")
+      .select(
+        "id, dog_count, submitted_at, meal, meal_date, status, struck_at, video_path, poster_path, duration_seconds"
+      )
+      .eq("sentence_id", sentence.id),
+    member.supabase
+      .from("missed_meal")
+      .select("meal_date, meal")
+      .eq("sentence_id", sentence.id),
+  ]);
+
+  if (dogLogs.error || missedMeals.error) {
+    throw new Response("Unable to load the Sentence.", {
+      status: 500,
+      headers: member.headers,
+    });
   }
 
-  const sentence = toSentence(row);
+  const rows = dogLogs.data as (DogLogInput & {
+    video_path: string | null;
+    poster_path: string | null;
+    duration_seconds: number | string | null;
+  })[];
 
-  if (sentence.completedAt !== null) {
-    return {
-      member,
-      gate: { kind: "served", sentence, view: await loadView(member, sentence) },
+  const view = buildSentenceView({
+    sentence: {
+      id: sentence.id,
+      chestnut_number: sentence.chestnutNumber,
+      started_at: sentence.startedAt,
+      completed_at: sentence.completedAt,
+    },
+    dogLogs: rows,
+    missedMeals: missedMeals.data as MissedMealInput[],
+    now: new Date(),
+  });
+
+  const ready = rows.filter((row) => row.status === "ready");
+  const signed = await signPaths(
+    member,
+    ready.flatMap((row) =>
+      [row.video_path, row.poster_path].filter((path): path is string => !!path)
+    )
+  );
+  const media: Record<number, DogLogMedia> = {};
+  for (const row of ready) {
+    media[row.id] = {
+      videoUrl: (row.video_path && signed.get(row.video_path)) || null,
+      posterUrl: (row.poster_path && signed.get(row.poster_path)) || null,
+      // numeric(6, 2) may arrive as a string.
+      durationSeconds:
+        row.duration_seconds === null ? null : Number(row.duration_seconds),
     };
   }
 
-  if (member.membership.manager_id !== sentence.managerId) {
-    return { member, gate: { kind: "not-yours", sentence } };
-  }
+  return { member, gallery: { sentence, view, media } };
+}
 
-  return {
-    member,
-    gate: { kind: "gobbler", sentence, view: await loadView(member, sentence) },
-  };
+async function signPaths(
+  member: FantasyMemberContext,
+  paths: string[]
+): Promise<Map<string, string>> {
+  const signed = new Map<string, string>();
+  if (paths.length === 0) return signed;
+  try {
+    const { data, error } = await member.supabase.storage
+      .from(HOT_DOG_BUCKET)
+      .createSignedUrls(paths, GALLERY_URL_TTL_SECONDS);
+    if (error) throw error;
+    for (const entry of data ?? []) {
+      if (entry.path && entry.signedUrl && !entry.error) {
+        signed.set(entry.path, entry.signedUrl);
+      }
+    }
+  } catch (error) {
+    // A storage outage or a denied read: show the logs without video.
+    console.error("Unable to sign Dog Log videos", error);
+  }
+  return signed;
 }
 
 /**

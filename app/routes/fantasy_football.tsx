@@ -1,5 +1,5 @@
 import { json } from "@remix-run/node";
-import { Outlet, useLoaderData, useLocation, useOutletContext } from "@remix-run/react";
+import { Outlet, useLoaderData, useLocation, useMatches, useOutletContext } from "@remix-run/react";
 import type { ShouldRevalidateFunction } from "@remix-run/react";
 
 import type { LoaderFunctionArgs } from "@remix-run/node";
@@ -13,6 +13,9 @@ import {
     FantasyMenuBar,
 } from "~/components/FantasyFootballUI";
 import { TDS_SPORT_NAMES } from "~/utils/tour_de_sport/scoreboard";
+
+/** Route `handle` a child can export to opt out of the archive hero. */
+export type FantasyShellHandle = { ownHeader?: boolean };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
     const [leagueStats, memberStatus] = await Promise.all([
@@ -196,9 +199,14 @@ export default function Index() {
         isMember,
     } = useLoaderData<typeof loader>()
     const location = useLocation();
+    const matches = useMatches();
     const hero = getFantasyHeroCopy(location.pathname, latestChampionFirstName);
     const isArchiveRoot = location.pathname === "/fantasy_football" || location.pathname === "/fantasy_football/";
-    const shouldUseArchiveShell = !location.pathname.includes("/login");
+    // The login page and child routes flagged `ownHeader` bring their own headers.
+    const childHasOwnHeader = matches.some(
+        (match) => (match.handle as FantasyShellHandle | undefined)?.ownHeader === true
+    );
+    const shouldUseArchiveShell = !location.pathname.includes("/login") && !childHasOwnHeader;
 
     return (
         <div className="w-full">

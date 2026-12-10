@@ -34,6 +34,8 @@ export type DogLogInput = {
   meal: Meal | null;
   meal_date: string;
   status: DogLogStatus;
+  /** When the Owner struck it; null unless struck. */
+  struck_at?: string | null;
 };
 
 export type MissedMealInput = {
@@ -79,6 +81,37 @@ export type DayRow = {
   dogCount: number;
 };
 
+/**
+ * How a Dog Log shows in the gallery. `uploaded` and `processing` both show as
+ * processing: no video yet and not yet posted to the League Chat.
+ */
+export type DogLogDisplay = "ready" | "processing" | "failed" | "struck";
+
+export type DogLogEntry = {
+  id: number;
+  submittedAt: string;
+  meal: Meal | null;
+  mealDate: string;
+  dogCount: number;
+  display: DogLogDisplay;
+  /**
+   * Counts toward the total. Struck and failed Dog Logs never do; once the
+   * Sentence is served, only Dog Logs counting as of completed_at do.
+   */
+  counts: boolean;
+  /** Submitted after the Sentence was served: shown, never counted. */
+  afterFinish: boolean;
+  /** Arrived outside every Meal Window: counts, but fills no window. */
+  outsideWindow: boolean;
+};
+
+export type BiggestMeal = {
+  mealDate: string;
+  /** null for a Dog Log outside every window, which stands alone. */
+  meal: Meal | null;
+  dogCount: number;
+};
+
 export type SentenceView = {
   chestnutNumber: number;
   total: number;
@@ -89,14 +122,40 @@ export type SentenceView = {
   startedAt: string | null;
   days: DayRow[];
   today: DayRow;
+  /** Every Dog Log, newest first, struck and failed included. */
+  dogLogs: DogLogEntry[];
   stats: {
     daysServed: number;
     dogLogCount: number;
     missedMealCount: number;
     /** Eastern date the current pace reaches the Chestnut Number. */
     projectedFinishDate: string | null;
+    /** Most dogs in one Meal Window, summed across its counting Dog Logs. */
+    biggestMeal: BiggestMeal | null;
   };
 };
+
+function displayFor(status: DogLogStatus): DogLogDisplay {
+  if (status === "uploaded") return "processing";
+  return status;
+}
+
+function isCounting(dogLog: DogLogInput): boolean {
+  return dogLog.status !== "struck" && dogLog.status !== "failed";
+}
+
+/**
+ * Whether a Dog Log counted at `moment` (League Bot's counting_at): submitted
+ * by then and not failed or struck by then. One struck after `moment` still
+ * counts; a struck one with no struck_at can't be placed, so it doesn't.
+ */
+function countedAt(dogLog: DogLogInput, momentMs: number): boolean {
+  if (Date.parse(dogLog.submitted_at) > momentMs) return false;
+  if (dogLog.status === "struck") {
+    return !!dogLog.struck_at && Date.parse(dogLog.struck_at) > momentMs;
+  }
+  return isCounting(dogLog);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -107,9 +166,16 @@ export function buildSentenceView(input: {
   now: Date;
 }): SentenceView {
   const { sentence, missedMeals, now } = input;
+  const completedMs = sentence.completed_at
+    ? Date.parse(sentence.completed_at)
+    : null;
   // Struck and failed Dog Logs never count toward the total or fill a window.
+  // A served Sentence's numbers are as of completed_at, as League Bot's
+  // celebration: later Dog Logs and later strikes don't change them.
+  const counts = (dogLog: DogLogInput) =>
+    completedMs === null ? isCounting(dogLog) : countedAt(dogLog, completedMs);
   const counting = input.dogLogs
-    .filter((dogLog) => dogLog.status !== "struck" && dogLog.status !== "failed")
+    .filter(counts)
     .sort((a, b) => Date.parse(a.submitted_at) - Date.parse(b.submitted_at));
 
   const total = counting.reduce((sum, dogLog) => sum + dogLog.dog_count, 0);
@@ -124,9 +190,6 @@ export function buildSentenceView(input: {
         )[0].submitted_at
       : null);
   const startMs = startedAt ? Date.parse(startedAt) : null;
-  const completedMs = sentence.completed_at
-    ? Date.parse(sentence.completed_at)
-    : null;
   const nowMs = now.getTime();
 
   const missedKeys = new Set(
@@ -196,6 +259,46 @@ export function buildSentenceView(input: {
     projectedFinishDate = easternDate(new Date(nowMs + daysToGo * DAY_MS));
   }
 
+  // A Meal Window's dogs add up; a Dog Log outside every window stands alone.
+  const mealTotals = new Map<string, BiggestMeal>();
+  for (const dogLog of counting) {
+    const key =
+      dogLog.meal === null
+        ? `log|${dogLog.id}`
+        : `${dogLog.meal_date}|${dogLog.meal}`;
+    const meal = mealTotals.get(key) ?? {
+      mealDate: dogLog.meal_date,
+      meal: dogLog.meal,
+      dogCount: 0,
+    };
+    meal.dogCount += dogLog.dog_count;
+    mealTotals.set(key, meal);
+  }
+  let biggestMeal: BiggestMeal | null = null;
+  for (const meal of mealTotals.values()) {
+    // Ties keep the earliest meal.
+    if (biggestMeal === null || meal.dogCount > biggestMeal.dogCount) {
+      biggestMeal = meal;
+    }
+  }
+
+  const dogLogs = [...input.dogLogs]
+    .sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at))
+    .map(
+      (dogLog): DogLogEntry => ({
+        id: dogLog.id,
+        submittedAt: dogLog.submitted_at,
+        meal: dogLog.meal,
+        mealDate: dogLog.meal_date,
+        dogCount: dogLog.dog_count,
+        display: displayFor(dogLog.status),
+        counts: counts(dogLog),
+        afterFinish:
+          completedMs !== null && Date.parse(dogLog.submitted_at) > completedMs,
+        outsideWindow: dogLog.meal === null,
+      })
+    );
+
   return {
     chestnutNumber,
     total,
@@ -205,11 +308,13 @@ export function buildSentenceView(input: {
     startedAt,
     days,
     today,
+    dogLogs,
     stats: {
       daysServed: days.length,
       dogLogCount: counting.length,
       missedMealCount: missedMeals.length,
       projectedFinishDate,
+      biggestMeal,
     },
   };
 }
