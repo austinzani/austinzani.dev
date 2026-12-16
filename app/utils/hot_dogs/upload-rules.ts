@@ -4,7 +4,7 @@
  */
 
 export const HOT_DOG_BUCKET = "hot-dogs";
-export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
 export const MAX_VIDEO_SECONDS = 600;
 export const MIN_DOG_COUNT = 1;
 export const MAX_DOG_COUNT = 10;
@@ -48,7 +48,7 @@ export function checkVideoFile(file: {
     return "That isn't a video. Dog Logs are videos only.";
   }
   if (file.size > MAX_VIDEO_BYTES) {
-    return "That video is over 500MB. Trim it or record a shorter one.";
+    return "That video is over 2GB. Trim it or record a shorter one.";
   }
   // Some browsers can't read a real video's length (HEVC on desktop, slow
   // metadata). Let it through: the bot checks the length again with ffprobe.

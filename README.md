@@ -11,4 +11,4 @@ Server-side variables (Vercel project settings, or `.env` locally):
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`: the Supabase project. Queries run as the signed-in user so RLS applies.
 - `SUPABASE_SERVICE_ROLE_KEY`: server only, never sent to the browser. The Hot Dog Punishment upload page needs it to issue signed upload URLs and confirm uploads; without it that page's uploads fail with a clear error.
 
-The `hot-dogs` bucket allows 500MB videos, so the project's global storage upload limit (Storage settings) must be at least 500MB.
+The `hot-dogs` bucket allows 2GB videos, so the project's global storage upload limit (Storage settings) must be at least 2GB.
