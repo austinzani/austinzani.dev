@@ -33,7 +33,7 @@ let complete = 0, gaps = 0; const wrong = [], absent = [];
 for (const [manager, score, g] of scores) {
   const team = teamOf.get(`${g.year}:${manager}`);
   const line = (byTeamWeek.get(`${team.id}:${g.week}`) ?? []).filter((l) => l.is_starter);
-  if (!line.length) { if (g.year !== 2018 && !(g.is_bye_week && !g.home_score)) absent.push(`${g.year} W${g.week} ${team.team_name}`); continue; }
+  if (!line.length) { if (!(g.is_bye_week && !g.home_score)) absent.push(`${g.year} W${g.week} ${team.team_name}`); continue; }
   const sum = line.reduce((n, l) => n + Number(l.points ?? 0), 0);
   if (line.some((l) => l.certainty === "unknown")) { gaps++; continue; }
   // Two 2011 byes were stored as zero. No opponent, so nothing depends on it.
@@ -91,7 +91,7 @@ report("Playoff seeds run 1 to the number of teams", seasons.flatMap((s) => {
 
 report("Drafts have no gaps", seasons.flatMap((s) => {
   const list = picks.filter((p) => p.year === s.year);
-  return s.year === 2018 || list.every((p, i) => p.overall_pick === i + 1) && list.length ? [] : [`${s.year}: ${list.length} picks`];
+  return list.every((p, i) => p.overall_pick === i + 1) && list.length ? [] : [`${s.year}: ${list.length} picks`];
 }));
 report("Every trade and claim has a player", moves.filter((t) => !t.transaction_item.length).map((t) => `${t.year} ${t.type} ${t.id}`), moves.length);
 const used = new Set([...lineups, ...picks].map((r) => r.player_id));

@@ -71,6 +71,8 @@ for (const w of weeks) {
 }
 console.log(`Scoring: ${compared - off.length} of ${compared} match the recovery's calculation`, off.slice(0, 5));
 
+// 2018 added a point per catch and took one off for a missed extra point.
+// Checked against ESPN's own settings for that season.
 const RULES_2018 = { ...rules.get(2017), rec: 1, xpmiss: -1 };
 const scoring = [...rules, [2018, RULES_2018]].flatMap(([year, r]) => Object.entries(r).map(([stat, points]) => ({ year, stat, points })));
 
