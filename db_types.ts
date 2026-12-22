@@ -2131,8 +2131,8 @@ export type Database = {
           id: number
           is_active: boolean
           low_point_weeks: number
-          moves_per_season: number
           name: string
+          pickups_per_season: number
           playoff_games: number
           playoff_trips: number
           playoff_wins: number

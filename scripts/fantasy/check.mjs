@@ -11,7 +11,7 @@ const seasonOf = (q) => (only ? q.eq("year", only) : q);
 const [seasons, teams, games, highs, players, picks, reviews, moves] = await Promise.all([
   readAll(db, "season", "*", seasonOf, "year"), readAll(db, "team", "*", seasonOf), readAll(db, "game", "*", seasonOf, "year,week,home_team"),
   readAll(db, "high_point", "*", seasonOf, "year,week"), readAll(db, "player"), readAll(db, "draft_pick", "*", seasonOf, "year,overall_pick"),
-  readAll(db, "player_link_review"), readAll(db, "transaction", "id,year,type,status,transaction_item(id)", seasonOf),
+  readAll(db, "player_link_review"), readAll(db, "transaction", "id,year,type,status,transaction_item(id,player_id,to_team_id)", seasonOf),
 ]);
 const lineups = (await Promise.all(teams.map((t) => t.id).reduce((groups, id, i) => { (groups[Math.floor(i / 28)] ??= []).push(id); return groups; }, [])
   .map((ids) => readAll(db, "lineup_entry", "id,team_id,week,player_id,position,is_starter,points,certainty,options", (q) => q.in("team_id", ids))))).flat();
@@ -140,6 +140,30 @@ if (!only) {
     ...(near(first?.value, lowest) ? [] : [`lowest score ${first?.value}, games say ${lowest}`]),
     ...(lowest < 33 || (first?.manager_name === "chad jewell" && first.year === 2011 && first.week === 7) ? [] : [`lowest score is ${first?.manager_name}, ${first?.year} W${first?.week}`]),
   ]);
+}
+
+// Stored move counts only cover pickups through 2018, but add drops with no
+// pickup from 2019. The records have to use pickups for both.
+if (!only) {
+  const pickups = new Map();
+  for (const t of moves) {
+    if (t.status !== "complete" || !["waiver", "free_agent"].includes(t.type)) continue;
+    for (const team of new Set(t.transaction_item.filter((i) => i.player_id && i.to_team_id).map((i) => i.to_team_id))) pickups.set(team, (pickups.get(team) ?? 0) + 1);
+  }
+  const counted = teams.map((t) => ({ ...t, pickups: t.year < 2018 ? t.transactions : pickups.get(t.id) ?? 0 }));
+  report("Stored 2018 moves are the pickups, and later ones are never fewer", counted.filter((t) => (t.year === 2018 ? t.transactions !== t.pickups : t.transactions < t.pickups))
+    .map((t) => `${t.year} ${t.team_name}: stored ${t.transactions}, ${t.pickups} pickups`), counted.filter((t) => t.year >= 2018).length);
+
+  const [standings, records] = await Promise.all([rpc("league_standings"), rpc("league_records")]);
+  const average = (manager) => { const own = counted.filter((t) => t.manager === manager); return add(own, "pickups") / own.length; };
+  const off = (got, want) => !(Math.abs(got - want) <= 0.0501);
+  report("Pickups a season count only pickups, in every season", standings.filter((s) => off(s.pickups_per_season, average(s.id)))
+    .map((s) => `${s.name}: ${s.pickups_per_season}, expected ${average(s.id).toFixed(1)}`), standings.length);
+  const averages = standings.filter((s) => s.is_active).map((s) => average(s.id)).sort((a, b) => b - a);
+  report("Pickup records list the right five", [["most_pickups", averages], ["fewest_pickups", [...averages].reverse()]].flatMap(([name, want]) => {
+    const rows = records.filter((r) => r.record === name).sort((a, b) => a.place - b.place);
+    return want.slice(0, 5).flatMap((value, i) => (rows[i] && !off(rows[i].value, value) && !off(rows[i].value, average(rows[i].manager_id)) ? [] : [`${name} ${i + 1}: ${rows[i]?.manager_name} ${rows[i]?.value}, expected ${value.toFixed(1)}`]));
+  }));
 }
 
 // Calculated points against the official score, for the player pages.

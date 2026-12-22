@@ -178,15 +178,6 @@ function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | 
         };
     }
 
-    if (pathname.includes("/all_time")) {
-        return {
-            eyebrow: "Established 2011 — All-Time League",
-            title: `${latestChampionFirstName ?? "Zak"}'s League to Lose`,
-            subtitle: "Every season, every matchup, every grudge since 2011.",
-            showBack: false,
-        };
-    }
-
     return {
         eyebrow: "Established 2011 — All-Time League",
         title: `${latestChampionFirstName ?? "Zak"}'s League to Lose`,
@@ -200,15 +191,12 @@ export default function Index() {
         managers,
         allTime,
         years,
-        seasonCount,
-        matchupCount,
         latestChampionFirstName,
         isMember,
     } = useLoaderData<typeof loader>()
     const location = useLocation();
     const matches = useMatches();
     const hero = getFantasyHeroCopy(location.pathname, latestChampionFirstName);
-    const isArchiveRoot = location.pathname === "/fantasy_football" || location.pathname === "/fantasy_football/";
     // The login page and child routes flagged `ownHeader` bring their own headers.
     const childHasOwnHeader = matches.some(
         (match) => (match.handle as FantasyShellHandle | undefined)?.ownHeader === true
@@ -223,19 +211,9 @@ export default function Index() {
             {childHasPageHeader ? null : shouldUseArchiveShell ? (
                 <>
                     <FantasyHero
-                        eyebrow={
-                            isArchiveRoot
-                                ? `Established 2011 — ${seasonCount} Seasons — ${managers.length} Managers`
-                                : hero.eyebrow
-                        }
+                        eyebrow={hero.eyebrow}
                         title={hero.title}
                         subtitle={hero.subtitle}
-                        metrics={isArchiveRoot ? [
-                            { label: "Seasons", value: seasonCount },
-                            { label: "Managers", value: managers.length },
-                            { label: "Matchups", value: matchupCount },
-                            { label: "Reigning Champ", value: latestChampionFirstName ?? "TBD", highlight: true },
-                        ] : undefined}
                         menu={<FantasyMenu isMember={isMember} />}
                     />
                     {hero.showBack ? (
