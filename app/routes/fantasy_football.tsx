@@ -99,15 +99,6 @@ function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | 
         };
     }
 
-    if (pathname.includes("/matchups")) {
-        return {
-            eyebrow: "Weekly Scorecard",
-            title: "Matchup Archive",
-            subtitle: "Every game card for the selected week.",
-            showBack: true,
-        };
-    }
-
     if (pathname.includes("/tour_de_sport/admin")) {
         return {
             eyebrow: "Commissioner Console",

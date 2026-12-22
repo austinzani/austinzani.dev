@@ -32,7 +32,9 @@ One card file supplies both the text and the image, so they can't drift apart.
 | `/`, plus any route without its own card (privacy, terms) | `home` (via the root loader) |
 | `/about` | `about` |
 | `/fantasy_football` (`/all_time` redirects here) | `league` |
-| `/fantasy_football/season/:year` | `season`; `week` with `?view=week-by-week&week=`; `matchup` when `&game=` is also set |
+| `/fantasy_football/season/:year` | `season` |
+| `/fantasy_football/season/:year/games?week=` | `week`; `season` with `?view=playoffs` |
+| `/fantasy_football/season/:year/games/:week/:manager` | `matchup`; `week` for a bye |
 | `/fantasy_football/manager/:id` | `manager` |
 | `/fantasy_football/head_to_head?team_one=&team_two=` | `head-to-head` |
 | `/fantasy_football/tour_de_sport`, `/tour_de_sport/:sport` | `tour-de-sport` (the sport page highlights its sport) |

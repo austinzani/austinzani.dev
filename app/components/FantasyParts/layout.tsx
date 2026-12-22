@@ -108,7 +108,8 @@ type FaceOffSide = {
 };
 
 type HeaderFaceOffProps = {
-  sides: readonly [FaceOffSide, FaceOffSide];
+  /** One side alone is a bye. */
+  sides: readonly [FaceOffSide, FaceOffSide?];
   scope: CircleScope;
   /** "points" for one game's scores, "wins" for an all-time count. */
   scoreType: "points" | "wins";
@@ -124,31 +125,33 @@ export function HeaderFaceOff({ sides, scope, scoreType }: HeaderFaceOffProps) {
 
   return (
     <div className="flex gap-4 border-t border-zinc-700 pb-6 pt-5 wide:gap-[110px]">
-      {sides.map((side, index) => (
-        <div
-          key={side.manager.id}
-          className={`flex min-w-0 flex-1 flex-col gap-2 wide:items-center wide:gap-3.5 ${
-            index === 0 ? "wide:flex-row" : "items-end text-right wide:flex-row-reverse"
-          }`}
-        >
-          <ManagerCircle manager={side.manager} scope={scope} size="header" />
-          <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-            <span className={`block font-semibold ${side.detail ? "" : "wide:text-xl"}`}>
-              {fullName(side.manager.id)}
-            </span>
-            {side.detail ? (
-              <span className="block text-[13px] leading-[1.3] text-zinc-300">{side.detail}</span>
-            ) : null}
-          </span>
-          <span
-            className={`${scoreClass} ${side.isWinner ? "text-accent-bright" : "text-white"} ${
-              index === 0 ? "wide:ml-auto" : "wide:mr-auto"
+      {sides.map((side, index) =>
+        side ? (
+          <div
+            key={side.manager.id}
+            className={`flex min-w-0 flex-1 flex-col gap-2 wide:items-center wide:gap-3.5 ${
+              index === 0 ? "wide:flex-row" : "items-end text-right wide:flex-row-reverse"
             }`}
           >
-            {side.score}
-          </span>
-        </div>
-      ))}
+            <ManagerCircle manager={side.manager} scope={scope} size="header" />
+            <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">
+              <span className={`block font-semibold ${side.detail ? "" : "wide:text-xl"}`}>
+                {fullName(side.manager.id)}
+              </span>
+              {side.detail ? (
+                <span className="block text-[13px] leading-[1.3] text-zinc-300">{side.detail}</span>
+              ) : null}
+            </span>
+            <span
+              className={`${scoreClass} ${side.isWinner ? "text-accent-bright" : "text-white"} ${
+                index === 0 ? "wide:ml-auto" : "wide:mr-auto"
+              }`}
+            >
+              {side.score}
+            </span>
+          </div>
+        ) : null
+      )}
     </div>
   );
 }

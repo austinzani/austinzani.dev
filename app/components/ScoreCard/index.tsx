@@ -1,8 +1,8 @@
 import React from 'react';
-import { gameSlug } from "~/og/names";
 import { Database } from "../../../db_types";
 import { capitalizeFirstLetter } from "~/utils/helpers";
 import ManagerAvatar from "~/components/ManagerAvatar";
+import { fantasyPaths } from "~/utils/fantasy/paths";
 
 const TeamLogoOrAvatar = ({
     logo,
@@ -34,9 +34,9 @@ const TeamLogoOrAvatar = ({
     );
 };
 
-/** Season week view link for one game; its link preview is the matchup card. */
+/** The game's own page; its link preview is the matchup card. */
 const gameHref = (matchup: Database['public']['Views']['game_detail']['Row']) =>
-    `/fantasy_football/season/${matchup.year}?view=week-by-week&week=${matchup.week}&game=${gameSlug(matchup.home_manager_name)}`;
+    fantasyPaths.matchup(matchup.year ?? 0, matchup.week ?? 0, matchup.home_manager_id ?? 0);
 
 const ShareGameButton = ({ matchup }: { matchup: Database['public']['Views']['game_detail']['Row'] }) => {
     const [copied, setCopied] = React.useState(false);
@@ -68,16 +68,10 @@ const ShareGameButton = ({ matchup }: { matchup: Database['public']['Views']['ga
 const ScoreCard = ({
     matchup,
     showDate,
-    highlighted = false,
 }: {
     matchup: Database['public']['Views']['game_detail']['Row'],
     showDate?: boolean,
-    highlighted?: boolean,
 }) => {
-    const cardRef = React.useRef<HTMLDivElement>(null);
-    React.useEffect(() => {
-        if (highlighted) cardRef.current?.scrollIntoView({ block: "center" });
-    }, [highlighted]);
     const playoffMatchup = matchup.is_winners_bracket && matchup.is_playoffs;
     const toiletBowl = matchup.is_toilet_bowl;
     const highPoint = matchup.high_point;
@@ -90,7 +84,7 @@ const ScoreCard = ({
     const isAwayWinner = !matchup.is_bye_week && (matchup.away_score ?? 0) > matchup.home_score;
 
     return (
-        <div className="w-full" ref={cardRef}>
+        <div className="w-full">
             {showDate && (
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-600 dark:text-zinc-400">
@@ -107,9 +101,7 @@ const ScoreCard = ({
                 </div>
             )}
             
-            <div className={`flex flex-col gap-2 rounded-lg border-[1.5px] bg-paper-muted p-3 dark:bg-zinc-900 ${
-                highlighted ? "border-accent ring-2 ring-accent/40" : "border-line-muted"
-            }`}>
+            <div className="flex flex-col gap-2 rounded-lg border-[1.5px] border-line-muted bg-paper-muted p-3 dark:bg-zinc-900">
                 {/* Home Team */}
                 <div className="flex items-center justify-between group">
                     <div className="flex items-center gap-2">
@@ -203,12 +195,9 @@ export default ScoreCard;
 export const ScoreCardGroup = ({
     matchups,
     showDate = false,
-    highlightGame = null,
 }: {
     matchups: Database['public']['Views']['game_detail']['Row'][],
     showDate?: boolean,
-    /** A ?game= slug; that game's card is outlined and scrolled into view. */
-    highlightGame?: string | null,
 }) => {
     return (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -217,7 +206,6 @@ export const ScoreCardGroup = ({
                     key={`${matchup.home_team}-${matchup.away_team}-${index}`} 
                     matchup={matchup} 
                     showDate={showDate}
-                    highlighted={Boolean(highlightGame) && !matchup.is_bye_week && [gameSlug(matchup.home_manager_name), gameSlug(matchup.away_manager_name)].includes(highlightGame!)}
                 />
             ))}
         </div>

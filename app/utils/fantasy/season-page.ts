@@ -213,9 +213,13 @@ export function playoffPicture(season: SeasonInfo, { stage, teams }: SeasonSumma
 
 type Names = { fullName: (managerId: number) => string; shortName: (managerId: number) => string };
 
+/** "They begin in Week 15 and seven teams get in." */
+export const playoffsStart = (season: Pick<SeasonInfo, "regular_season_weeks" | "playoff_team_count">) =>
+  `They begin in Week ${season.regular_season_weeks + 1} and ${numberWord(season.playoff_team_count)} teams get in.`;
+
 /** The message behind the Playoffs button before they start. */
 export function playoffsNotice(season: SeasonInfo, { stage, teams }: SeasonSummary, { shortName }: Names) {
-  const start = `They begin in Week ${season.regular_season_weeks + 1} and ${numberWord(season.playoff_team_count)} teams get in.`;
+  const start = playoffsStart(season);
   if (stage === "upcoming" || season.divisions > 1) return start;
   const bracketSize = 2 ** Math.ceil(Math.log2(season.playoff_team_count));
   const names = teams.slice(0, bracketSize - season.playoff_team_count).map((team) => shortName(team.managerId));

@@ -8,7 +8,7 @@ import { getWeek, isPlayed } from "../week.server";
 type Side = { name: string; team: string; seed: number | null; score: number | null; logo: string | null };
 type Data = { year: number; week: number; round: string; played: boolean; winner: Side; loser: Side };
 
-/** One game: …/season/:year?view=week-by-week&week=N&game=<slug>. The slug is either manager ("aaron-z"). */
+/** One game: …/season/:year/games/:week/:manager. `game` is either manager's slug ("aaron-z"). */
 export default defineCard<Data>({
   load: async (params) => {
     const year = intParam(params, "year");
@@ -23,7 +23,10 @@ export default defineCard<Data>({
     const home: Side = { name: shortName(game.home_manager_name), team: game.home_team ?? "", seed: game.home_seed, score: game.home_score, logo: game.home_logo };
     const away: Side = { name: shortName(game.away_manager_name), team: game.away_team ?? "", seed: game.away_seed, score: game.away_score, logo: game.away_logo };
     const played = isPlayed(game);
-    const homeWon = (game.home_score ?? 0) >= (game.away_score ?? 0);
+    // Level games were settled on bench points, so the scores can't say who won.
+    const homeWon = game.winning_manager_id
+      ? game.winning_manager_id === game.home_manager_id
+      : (game.home_score ?? 0) >= (game.away_score ?? 0);
     const winner = played && !homeWon ? away : home;
     const loser = winner === home ? away : home;
     const managers = await getManagers();
@@ -32,11 +35,11 @@ export default defineCard<Data>({
     const isFinal = result.isFinalWeek && game.is_playoffs && game.is_winners_bracket && played && winnerFullName === champName;
     const round = isFinal
       ? "Championship"
-      : game.is_toilet_bowl
+      : game.is_toilet_bowl && game.is_winners_bracket
         ? "Toilet Bowl"
         : game.is_playoffs && game.is_winners_bracket
           ? "Playoffs"
-          : game.is_playoffs
+          : game.is_playoffs || game.is_toilet_bowl
             ? "Consolation"
             : `Week ${week}`;
     return { year, week, round, played, winner, loser };
@@ -107,7 +110,7 @@ export default defineCard<Data>({
         </Row>
         {row(winner, winnerLogo, true)}
         {row(loser, loserLogo, !played)}
-        <Label size={18} tint={color.nightMuted}>{played ? `Week ${week} · decided by ${formatScore(margin)}` : `Week ${week}`}</Label>
+        <Label size={18} tint={color.nightMuted}>{played ? `Week ${week} · ${margin ? `decided by ${formatScore(margin)}` : "settled on bench points"}` : `Week ${week}`}</Label>
       </Canvas>
     );
   },

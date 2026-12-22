@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import { redirect, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
 import type { ShouldRevalidateFunction } from "@remix-run/react";
 import { Link, isRouteErrorResponse, useLoaderData, useRouteError } from "@remix-run/react";
 import { Fragment, useId, useState } from "react";
@@ -26,9 +26,9 @@ import {
   useOpenCard,
   useUrlChoice,
 } from "~/components/FantasyParts";
-import SeasonWeek from "~/components/SeasonWeek";
 import { getPreview } from "~/og/index.server";
 import { previewMeta } from "~/og/meta";
+import { gameSlug } from "~/og/names";
 import type { FantasyShellHandle } from "~/routes/fantasy_football";
 import { formatTeamPoints, numberWord } from "~/utils/fantasy/labels";
 import { fantasyPaths } from "~/utils/fantasy/paths";
@@ -53,25 +53,25 @@ import supabase from "~/utils/supabase";
 
 export const handle: FantasyShellHandle = { pageHeader: true };
 
-const OLD_WEEK_VIEW = "week-by-week";
-
-/** Season card, or the week / single-game card when the URL points at one. */
-const seasonPreview = (request: Request, year: string) => {
-  const search = new URL(request.url).searchParams;
-  const week = search.get("view") === OLD_WEEK_VIEW ? search.get("week") : null;
-  const game = search.get("game");
-  if (week && game) return getPreview(request, "matchup", { year, week, game });
-  if (week) return getPreview(request, "week", { year, week });
-  return getPreview(request, "season", { year });
-};
+/** Where a week or a single game was before it had its own page. Shared links still use it. */
+async function oldWeekAddress(year: number, search: URLSearchParams) {
+  if (search.get("view") !== "week-by-week") return null;
+  const week = Number(search.get("week")) || undefined;
+  const slug = search.get("game");
+  const managers = week && slug ? (await supabase.from("manager").select("id, name")).data : null;
+  const manager = managers?.find(({ name }) => gameSlug(name) === slug);
+  return week && manager ? fantasyPaths.matchup(year, week, manager.id) : fantasyPaths.games(year, { week });
+}
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const yearText = params.year ?? "";
   if (!/^\d{4}$/.test(yearText)) throw new Response("No such season", { status: 404 });
   const year = Number(yearText);
+  const movedTo = await oldWeekAddress(year, new URL(request.url).searchParams);
+  if (movedTo) return redirect(movedTo);
 
   const [preview, seasons, details, teamSeasons, games, topPlayers, scoring] = await Promise.all([
-    seasonPreview(request, yearText),
+    getPreview(request, "season", { year }),
     supabase.from("season").select().order("year"),
     supabase.rpc("season_details", { season_year: year }),
     supabase.from("team_season").select().eq("year", year),
@@ -86,23 +86,20 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   if (seasons.data && !row) throw new Response("No such season", { status: 404 });
 
   const teamIds = (teamSeasons.data ?? []).flatMap((team) => (team.team_id === null ? [] : [team.team_id]));
-  const search = new URL(request.url).searchParams;
-  const totalWeeks = row?.total_weeks ?? (row?.regular_season_weeks ?? 0) + 3;
-  const week = Math.min(Math.max(Math.trunc(Number(search.get("week"))) || 1, 1), totalWeeks);
-  const [unknownStarts, matchups] = await Promise.all([
-    supabase.from("lineup_entry").select("team_id").in("team_id", teamIds).eq("is_starter", true).eq("certainty", "unknown"),
-    search.get("view") === OLD_WEEK_VIEW
-      ? supabase.rpc("week_matchups", { selected_week: week, season_year: year })
-      : null,
-  ]);
+  const unknownStarts = await supabase
+    .from("lineup_entry")
+    .select("team_id")
+    .in("team_id", teamIds)
+    .eq("is_starter", true)
+    .eq("certainty", "unknown");
 
-  const error = [seasons, details, teamSeasons, games, topPlayers, scoring, unknownStarts, matchups].find(
-    (result) => result?.error
+  const error = [seasons, details, teamSeasons, games, topPlayers, scoring, unknownStarts].find(
+    (result) => result.error
   )?.error;
   if (error) console.error(`Season ${year} could not be loaded:`, error.message);
   if (error || !row) return { preview, year, data: null };
 
-  const season = { ...row, total_weeks: totalWeeks };
+  const season = { ...row, total_weeks: row.total_weeks ?? row.regular_season_weeks + 3 };
   const rules = scoring.data ?? [];
   const slots = season.roster_slots;
   const teamByManager = new Map((teamSeasons.data ?? []).map((team) => [team.manager_id, team.team_id]));
@@ -128,7 +125,6 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
         year - 1,
         rules.filter((rule) => rule.year === year - 1)
       ),
-      week: matchups ? { number: week, matchups: matchups.data ?? [], highlightGame: search.get("game") } : null,
     },
   };
 };
@@ -200,11 +196,9 @@ function SeasonLinks({ season, summary }: Pick<SeasonData, "season" | "summary">
   return (
     <>
       <div className="grid grid-cols-2 gap-2 wide:grid-cols-4 [@media(min-width:1720px)]:!grid-cols-1">
-        <LinkTile to={fantasyPaths.seasonWeek(season.year, summary.stage === "complete" ? 1 : Math.max(summary.lastWeek, 1))}>
-          Weekly games
-        </LinkTile>
+        <LinkTile to={fantasyPaths.games(season.year)}>Weekly games</LinkTile>
         {hasPlayoffs ? (
-          <LinkTile to={fantasyPaths.seasonWeek(season.year, season.regular_season_weeks + 1)}>Playoffs</LinkTile>
+          <LinkTile to={fantasyPaths.games(season.year, { view: "playoffs" })}>Playoffs</LinkTile>
         ) : (
           <button
             type="button"
@@ -452,30 +446,18 @@ export default function SeasonPage() {
     );
   }
 
-  const { season, summary, week } = data;
+  const { season, summary } = data;
   return (
     <>
       <FantasyPageHeader
         section="seasons"
-        eyebrow={week ? "Weekly games" : seasonEyebrow(season, summary)}
+        eyebrow={seasonEyebrow(season, summary)}
         title={year}
-        subtitle={week ? undefined : seasonSubtitle(season, summary, names)}
-        back={week ? { to: fantasyPaths.season(year), label: `${year} season` } : undefined}
+        subtitle={seasonSubtitle(season, summary, names)}
       />
-      {week ? null : <YearLinks year={year} previousYear={data.previousYear} nextYear={data.nextYear} />}
+      <YearLinks year={year} previousYear={data.previousYear} nextYear={data.nextYear} />
       <FantasyPageMain>
-        {week ? (
-          <SeasonWeek
-            year={year}
-            week={week.number}
-            totalWeeks={season.total_weeks}
-            isPlayoffs={week.number > season.regular_season_weeks}
-            matchups={week.matchups}
-            highlightGame={week.highlightGame}
-          />
-        ) : (
-          <SeasonOverview key={year} data={data} />
-        )}
+        <SeasonOverview key={year} data={data} />
       </FantasyPageMain>
     </>
   );

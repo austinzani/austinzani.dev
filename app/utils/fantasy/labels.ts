@@ -20,9 +20,9 @@ export function formatTeamPoints(points: number, year: number) {
 }
 
 /** "A", "A and B", or "A, B, and C". */
-export function listText(items: readonly string[]) {
-  if (items.length < 3) return items.join(" and ");
-  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+export function listText(items: readonly string[], word: "and" | "or" = "and") {
+  if (items.length < 3) return items.join(` ${word} `);
+  return `${items.slice(0, -1).join(", ")}, ${word} ${items[items.length - 1]}`;
 }
 
 const numberWords = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];

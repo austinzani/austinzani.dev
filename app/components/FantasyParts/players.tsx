@@ -99,6 +99,26 @@ export function FinishBadge({ position, finish }: { position: string; finish: nu
   );
 }
 
+/** "QB11, 281.8 in 2025", or that the player had no games that season. */
+export function SeasonLine({
+  position,
+  finish,
+  points,
+  year,
+}: {
+  position: string;
+  finish: number | null;
+  points: number | null;
+  year: number;
+}) {
+  if (points === null) return <>Did not play in {year}</>;
+  return (
+    <>
+      <span className="font-mono font-semibold">{finishLabel(position, finish)}</span>, {formatPoints(points)} in {year}
+    </>
+  );
+}
+
 type PlayerRowProps = {
   player: FantasyPlayer;
   /** From fantasyPaths.player(id, season). */

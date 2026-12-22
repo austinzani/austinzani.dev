@@ -13,7 +13,7 @@ type Data = {
   closest: { winnerTeam: string; loserTeam: string; margin: number };
 };
 
-/** /fantasy_football/season/:year?view=week-by-week&week=N — high, low and closest game. */
+/** /fantasy_football/season/:year/games?week=N — high, low and closest game. */
 export default defineCard<Data>({
   load: async (params) => {
     const year = intParam(params, "year");
