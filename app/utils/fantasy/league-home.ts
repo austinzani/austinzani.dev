@@ -1,5 +1,5 @@
 import type { Database } from "../../../db_types";
-import { formatPoints } from "./labels";
+import { formatPoints, formatTeamPoints } from "./labels";
 
 type Functions = Database["public"]["Functions"];
 export type LeagueStanding = Functions["league_standings"]["Returns"][number];
@@ -30,7 +30,7 @@ const sortValue: Record<StandingSort, (row: LeagueStanding) => number> = {
   trades: (row) => row.trades,
 };
 
-const count = (total: number, word: string) => `${total} ${word}${total === 1 ? "" : "s"}`;
+export const count = (total: number, word: string) => `${total} ${word}${total === 1 ? "" : "s"}`;
 
 /** ".561", with a tie as half a win, or "-" for a manager who hasn't played yet. */
 export const winPercentage = (games: number, wins: number, ties = 0) =>
@@ -86,9 +86,7 @@ type RecordText = {
   detail: (row: LeagueRecord, opponent: string) => string;
 };
 
-// The league scored in whole points until 2015.
-const gamePoints = (points: number, year: number) => formatPoints(points, year < 2015 ? 0 : 2);
-const gameValue = (row: LeagueRecord) => gamePoints(row.value, row.year);
+const gameValue = (row: LeagueRecord) => formatTeamPoints(row.value, row.year);
 const gameWeek = (row: LeagueRecord) => `${row.year} Week ${row.week}`;
 const wholeValue = (row: LeagueRecord) => `${row.value}`;
 const pickupValue = (row: LeagueRecord) => formatPoints(row.value);
@@ -120,7 +118,7 @@ const recordText: Record<"game" | "manager", RecordText[]> = {
       title: "Best scores in a loss",
       value: gameValue,
       detail: (row, opponent) =>
-        `${gameWeek(row)}, ${opponent} scored ${gamePoints(row.opponent_points, row.year)}`,
+        `${gameWeek(row)}, ${opponent} scored ${formatTeamPoints(row.opponent_points, row.year)}`,
     },
   ],
   manager: [

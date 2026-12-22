@@ -16,7 +16,7 @@ export const nflTeam = (code) => ({ OAK: "LV", LA: "LAR", STL: "LAR", SD: "LAC",
 export const position = (raw) => ({ DEF: "DST", FB: "RB" })[raw] ?? raw;
 
 export function seasonFrom(league, winners, losers) {
-  const { playoff_week_start: start, playoff_teams, last_scored_leg } = league.settings;
+  const { playoff_week_start: start, playoff_teams, last_scored_leg, trade_deadline } = league.settings;
   const rounds = Math.max(0, ...winners.map((g) => g.r));
   const totalWeeks = start - 1 + (rounds || 3);
   const status =
@@ -35,6 +35,9 @@ export function seasonFrom(league, winners, losers) {
     playoff_team_count: playoff_teams,
     total_weeks: totalWeeks,
     roster_slots: league.roster_positions.map((s) => (s === "DEF" ? "DST" : s)).concat(Array(league.settings.reserve_slots ?? 0).fill("IR")),
+    // Type 2 is bidding. Sleeper stores week 99 when trades never close.
+    waiver_budget: league.settings.waiver_type === 2 ? league.settings.waiver_budget : null,
+    trade_deadline_week: trade_deadline && trade_deadline <= totalWeeks ? trade_deadline : null,
     platform_league_id: league.league_id,
     champ_roster: final(winners),
     toilet_bowl_loser_roster: final(losers),

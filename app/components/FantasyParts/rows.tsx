@@ -111,7 +111,7 @@ export type Stat = {
   phoneOnly?: boolean;
 };
 
-const Chevron = ({ isOpen }: { isOpen: boolean }) => (
+export const Chevron = ({ isOpen }: { isOpen: boolean }) => (
   <svg
     aria-hidden="true"
     viewBox="0 0 14 14"

@@ -7,3 +7,7 @@ export const labelClass =
 
 /** The black-edged box around games, picks, trades and anything else in a card. */
 export const cardClass = "rounded-md border-[1.5px] border-line bg-surface text-ink";
+
+/** Page width and side padding, for a full-width band that isn't in FantasyPageMain. */
+export const contentClass =
+  "mx-auto w-full max-w-[1240px] px-[18px] wide:px-10 wider:max-w-[1760px] wider:px-[60px]";

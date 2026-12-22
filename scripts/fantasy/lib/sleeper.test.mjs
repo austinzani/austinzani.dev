@@ -51,6 +51,11 @@ describe("seasonFrom", () => {
     expect(seasonFrom(league("in_season", 6), [], [])).toMatchObject({ status: "regular_season", current_week: 6, roster_slots: ["QB", "DST", "BN", "IR"] });
     expect(seasonFrom(league("pre_draft", 0), [], [])).toMatchObject({ status: "upcoming", current_week: null });
   });
+  it("keeps the waiver budget and trade deadline only when the league had them", () => {
+    const withRules = (settings) => { const l = league("in_season", 6); return seasonFrom({ ...l, settings: { ...l.settings, ...settings } }, [], []); };
+    expect(withRules({ waiver_type: 2, waiver_budget: 100, trade_deadline: 11 })).toMatchObject({ waiver_budget: 100, trade_deadline_week: 11 });
+    expect(withRules({ waiver_type: 0, waiver_budget: 100, trade_deadline: 99 })).toMatchObject({ waiver_budget: null, trade_deadline_week: null });
+  });
 });
 
 it("seeds bracket teams ahead of a better record that missed out", () => {

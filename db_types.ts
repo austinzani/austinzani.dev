@@ -988,6 +988,8 @@ export type Database = {
           status: string
           toilet_bowl_loser: number | null
           total_weeks: number | null
+          trade_deadline_week: number | null
+          waiver_budget: number | null
           year: number
         }
         Insert: {
@@ -1004,6 +1006,8 @@ export type Database = {
           status?: string
           toilet_bowl_loser?: number | null
           total_weeks?: number | null
+          trade_deadline_week?: number | null
+          waiver_budget?: number | null
           year: number
         }
         Update: {
@@ -1020,6 +1024,8 @@ export type Database = {
           status?: string
           toilet_bowl_loser?: number | null
           total_weeks?: number | null
+          trade_deadline_week?: number | null
+          waiver_budget?: number | null
           year?: number
         }
         Relationships: [
@@ -1991,6 +1997,7 @@ export type Database = {
           logo_path: string | null
           made_playoffs: boolean | null
           manager_id: number | null
+          pickups: number | null
           place: number | null
           playoff_result: string | null
           playoff_seed: number | null

@@ -4,11 +4,8 @@ import { FantasyMenu } from "~/components/FantasyFootballUI";
 import type { CircleManager, CircleScope } from "~/utils/fantasy/manager-circle";
 import { fantasyPaths } from "~/utils/fantasy/paths";
 import { ManagerCircle } from "./managers";
-import { focusClass, labelClass } from "./styles";
+import { contentClass, focusClass, labelClass } from "./styles";
 import { useFantasyLeague } from "./use-fantasy-league";
-
-const contentClass =
-  "mx-auto w-full max-w-[1240px] px-[18px] wide:px-10 wider:max-w-[1760px] wider:px-[60px]";
 
 export type FantasySectionName = "league" | "seasons" | "managers" | "players";
 

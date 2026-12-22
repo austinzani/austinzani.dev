@@ -252,8 +252,6 @@ export const fantasyTableBodyClass = "divide-y divide-dashed divide-line-muted";
 export const fantasyTableRowClass =
   "group cursor-pointer bg-[color:color-mix(in_srgb,var(--color-surface)_34%,transparent)] transition hover:bg-[color:color-mix(in_srgb,var(--color-accent-soft)_55%,transparent)]";
 
-export const fantasyTableFrozenColWrapClass = "w-[230px] shrink-0";
-
 export const fantasyTableHeadHeightClass = "h-11 align-middle";
 
 export const fantasyTableRowHeightClass = "h-[52px] align-middle";

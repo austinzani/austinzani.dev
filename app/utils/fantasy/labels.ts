@@ -14,6 +14,34 @@ export function formatPoints(points: number, decimals = 1) {
   });
 }
 
+/** A team's points in a game or season. The league scored in whole points until 2015. */
+export function formatTeamPoints(points: number, year: number) {
+  return formatPoints(points, year < 2015 ? 0 : 2);
+}
+
+/** "A", "A and B", or "A, B, and C". */
+export function listText(items: readonly string[]) {
+  if (items.length < 3) return items.join(" and ");
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
+const numberWords = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const placeWords = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
+/** "seven", or "14" above ten. */
+export const numberWord = (value: number) => numberWords[value] ?? `${value}`;
+
+/** "3rd" */
+export function ordinal(place: number) {
+  const suffix = place % 100 > 10 && place % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][place % 10] ?? "th";
+  return `${place}${suffix}`;
+}
+
+/** "third", or "14th" above ten. */
+export const placeWord = (place: number) => placeWords[place] || ordinal(place);
+
+export const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Names are stored in lower case. */
 export function managerName(name: string) {
   return capitalizeFirstLetter(name.trim());

@@ -154,11 +154,18 @@ if (!only) {
   report("Stored 2018 moves are the pickups, and later ones are never fewer", counted.filter((t) => (t.year === 2018 ? t.transactions !== t.pickups : t.transactions < t.pickups))
     .map((t) => `${t.year} ${t.team_name}: stored ${t.transactions}, ${t.pickups} pickups`), counted.filter((t) => t.year >= 2018).length);
 
-  const [standings, records] = await Promise.all([rpc("league_standings"), rpc("league_records")]);
+  const [standings, records, teamSeasons] = await Promise.all([rpc("league_standings"), rpc("league_records"), readAll(db, "team_season", "team_id,year,manager_id,team_name,pickups", (q) => q, "team_id")]);
   const average = (manager) => { const own = counted.filter((t) => t.manager === manager); return add(own, "pickups") / own.length; };
   const off = (got, want) => !(Math.abs(got - want) <= 0.0501);
   report("Pickups a season count only pickups, in every season", standings.filter((s) => off(s.pickups_per_season, average(s.id)))
     .map((s) => `${s.name}: ${s.pickups_per_season}, expected ${average(s.id).toFixed(1)}`), standings.length);
+  report("Season page pickups add up to the league home's", standings.filter((s) => {
+    const own = teamSeasons.filter((t) => t.manager_id === s.id);
+    return !own.length || off(s.pickups_per_season, add(own, "pickups") / own.length);
+  }).map((s) => `${s.name}: league home has ${s.pickups_per_season} a season`), standings.length);
+  const pickupsOf = new Map(counted.map((t) => [t.id, t.pickups]));
+  report("Each team's season pickups match its saved moves", teamSeasons.filter((t) => t.pickups !== pickupsOf.get(t.team_id))
+    .map((t) => `${t.year} ${t.team_name}: ${t.pickups}, expected ${pickupsOf.get(t.team_id)}`), counted.length);
   const averages = standings.filter((s) => s.is_active).map((s) => average(s.id)).sort((a, b) => b - a);
   report("Pickup records list the right five", [["most_pickups", averages], ["fewest_pickups", [...averages].reverse()]].flatMap(([name, want]) => {
     const rows = records.filter((r) => r.record === name).sort((a, b) => a.place - b.place);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finishLabel, formatPoints, managerName, shortManagerNames } from "./labels";
+import { finishLabel, formatPoints, listText, managerName, ordinal, placeWord, shortManagerNames } from "./labels";
 
 describe("finishLabel", () => {
   it("joins the position and rank", () => {
@@ -20,6 +20,17 @@ describe("formatPoints", () => {
 
   it("never shows negative zero", () => {
     expect(formatPoints(-0.04)).toBe("0.0");
+  });
+});
+
+describe("words", () => {
+  it("writes lists and places", () => {
+    expect(listText(["A"])).toBe("A");
+    expect(listText(["A", "B"])).toBe("A and B");
+    expect(listText(["A", "B", "C"])).toBe("A, B, and C");
+    expect([1, 2, 3, 4, 11, 12, 13, 21].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st"]);
+    expect(placeWord(2)).toBe("second");
+    expect(placeWord(12)).toBe("12th");
   });
 });
 
