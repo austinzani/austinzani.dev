@@ -1,7 +1,7 @@
 import supabase from "~/utils/supabase";
 import type { Database } from "../../db_types";
 
-export type Game = Database["public"]["CompositeTypes"]["game_details"];
+export type Game = Database["public"]["Views"]["game_detail"]["Row"];
 
 /** One week's games plus the round name used in kickers ("Playoffs", "Championship"). */
 export async function getWeek(year: number, week: number) {

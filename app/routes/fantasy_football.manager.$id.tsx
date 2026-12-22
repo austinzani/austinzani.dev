@@ -24,8 +24,8 @@ import {
 
 interface loaderData {
     error: string | null,
-    seasons: null | Database['public']['CompositeTypes']['manager_season_object'][],
-    opponents: null | Database['public']['CompositeTypes']['opponents_object'][],
+    seasons: null | Database['public']['Functions']['manager_seasons']['Returns'][number][],
+    opponents: null | Database['public']['Functions']['opponents']['Returns'][number][],
     manager_id: number
 }
 
@@ -71,7 +71,7 @@ const loadManager = async ({params}: LoaderFunctionArgs): Promise<loaderData> =>
     }
 }
 
-const SeasonTable = ({ seasons }: { seasons: Database['public']['CompositeTypes']['manager_season_object'][] }) => {
+const SeasonTable = ({ seasons }: { seasons: Database['public']['Functions']['manager_seasons']['Returns'][number][] }) => {
     const navigate = useNavigate();
     return (
         <div className={fantasyTableShellClass}>
@@ -131,7 +131,7 @@ const OpponentTable = ({
     opponents,
     manager_id
 }: {
-    opponents: Database['public']['CompositeTypes']['opponents_object'][],
+    opponents: Database['public']['Functions']['opponents']['Returns'][number][],
     manager_id: number
 }) => {
     const navigate = useNavigate();
@@ -174,7 +174,7 @@ const OpponentTable = ({
 const ManagerStats = ({
     all_time_stats
 }: {
-    all_time_stats: Database['public']['CompositeTypes']['all_time_object']
+    all_time_stats: Database['public']['Functions']['all_time']['Returns'][number]
 }) => {
     const winPercentage = all_time_stats.total_games > 0 ? ((all_time_stats.total_wins / all_time_stats.total_games) * 100).toFixed(1) : "0.0";
     const playoffWinPercentage = all_time_stats.playoff_games > 0 ? ((all_time_stats.playoff_wins / all_time_stats.playoff_games) * 100).toFixed(1) : "0.0";

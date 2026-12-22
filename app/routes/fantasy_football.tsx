@@ -61,7 +61,7 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 
     return false;
 }
-type ContextType = { managers: {id: number, name: string}[], allTime: Database["public"]["CompositeTypes"]["all_time_object"][], years: {key: string, value: string}[], latestChampionFirstName: string | null }
+type ContextType = { managers: {id: number, name: string}[], allTime: Database["public"]["Functions"]["all_time"]["Returns"][number][], years: {key: string, value: string}[], latestChampionFirstName: string | null }
 
 function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | null) {
     if (pathname.includes("/season/")) {

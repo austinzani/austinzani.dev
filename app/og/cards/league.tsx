@@ -11,6 +11,7 @@ export default defineCard<Data>({
   load: async () => {
     const [seasons, shortName] = await Promise.all([getSeasons(), getShortName()]);
     if (!seasons.length) return null;
+    const { count: managers } = await supabase.from("team").select("*", { count: "exact", head: true }).eq("year", seasons[0].year);
     const latestWithChamp = seasons.find((season) => season.champ !== null);
     let champ: Data["champ"] = null;
     if (latestWithChamp?.champ) {
@@ -26,7 +27,7 @@ export default defineCard<Data>({
     }
     return {
       seasons: seasons.length,
-      managers: seasons[0].teams.length,
+      managers: managers ?? 0,
       founded: seasons[seasons.length - 1].year,
       champ,
     };

@@ -40,7 +40,8 @@ async function getLeagueStats() {
     (a, b) => b.total_wins / b.total_games - a.total_wins / a.total_games
   );
 
-  const latestChamp = yearsData?.[0];
+  // The current season has no champion yet.
+  const latestChamp = yearsData?.find((season) => season.champ !== null);
   const latestChampManager = latestChamp
     ? managerData?.find((manager) => manager.id === latestChamp.champ)
     : null;

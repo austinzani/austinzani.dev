@@ -35,10 +35,10 @@ const TeamLogoOrAvatar = ({
 };
 
 /** Season week view link for one game; its link preview is the matchup card. */
-const gameHref = (matchup: Database['public']['CompositeTypes']['game_details']) =>
+const gameHref = (matchup: Database['public']['Views']['game_detail']['Row']) =>
     `/fantasy_football/season/${matchup.year}?view=week-by-week&week=${matchup.week}&game=${gameSlug(matchup.home_manager_name)}`;
 
-const ShareGameButton = ({ matchup }: { matchup: Database['public']['CompositeTypes']['game_details'] }) => {
+const ShareGameButton = ({ matchup }: { matchup: Database['public']['Views']['game_detail']['Row'] }) => {
     const [copied, setCopied] = React.useState(false);
     const share = async () => {
         const url = new URL(gameHref(matchup), window.location.origin).toString();
@@ -70,7 +70,7 @@ const ScoreCard = ({
     showDate,
     highlighted = false,
 }: {
-    matchup: Database['public']['CompositeTypes']['game_details'],
+    matchup: Database['public']['Views']['game_detail']['Row'],
     showDate?: boolean,
     highlighted?: boolean,
 }) => {
@@ -205,7 +205,7 @@ export const ScoreCardGroup = ({
     showDate = false,
     highlightGame = null,
 }: {
-    matchups: Database['public']['CompositeTypes']['game_details'][],
+    matchups: Database['public']['Views']['game_detail']['Row'][],
     showDate?: boolean,
     /** A ?game= slug; that game's card is outlined and scrolled into view. */
     highlightGame?: string | null,

@@ -28,7 +28,7 @@ const AllTimeSummary = ({
     allTime,
     showAll
 }: {
-    allTime: Database["public"]["CompositeTypes"]["all_time_object"][]
+    allTime: Database["public"]["Functions"]["all_time"]["Returns"][number][]
     showAll: boolean
 }) => {
     if (!showAll) {
@@ -105,7 +105,7 @@ const AllTimeTable = ({
     allTime,
     showAll
 }: {
-    allTime: Database["public"]["CompositeTypes"]["all_time_object"][],
+    allTime: Database["public"]["Functions"]["all_time"]["Returns"][number][],
     showAll: boolean
 }) => {
     const navigate = useNavigate();

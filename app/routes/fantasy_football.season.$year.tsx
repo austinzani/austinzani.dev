@@ -34,7 +34,7 @@ import {
 type SeasonWeek = {
     week: number;
     isPlayoffs: boolean;
-    matchups: Database["public"]["CompositeTypes"]["game_details"][];
+    matchups: Database["public"]["Views"]["game_detail"]["Row"][];
 };
 
 export const loader = async (args: LoaderFunctionArgs) => {
@@ -131,7 +131,7 @@ const loadSeason = async ({params}: LoaderFunctionArgs) => {
 const SeasonSummary = ({
     season
 }: {
-    season: Database["public"]["CompositeTypes"]["season_details_object"][]
+    season: Database["public"]["Functions"]["season_details"]["Returns"][number][]
 }) => {
     if (!season.length) {
         return (
@@ -155,7 +155,7 @@ const SeasonSummary = ({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <FantasyStatCard
                     label="Champion"
-                    value={capitalizeFirstLetter(champion?.manager_name ?? "Unknown")}
+                    value={capitalizeFirstLetter(champion?.manager_name ?? "Undecided")}
                 />
                 <FantasyStatCard
                     label="Top Scorer"
@@ -171,7 +171,7 @@ const SeasonSummary = ({
     );
 };
 
-const SeasonTable = ({season}: { season: Database["public"]["CompositeTypes"]["season_details_object"][] }) => {
+const SeasonTable = ({season}: { season: Database["public"]["Functions"]["season_details"]["Returns"][number][] }) => {
     const navigate = useNavigate();
     const {managers} = useFootballContext();
 

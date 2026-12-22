@@ -20,6 +20,32 @@ The member role that can perform league administration. The only role above the 
 The league's governing rulebook. Its canonical home is a page on this site; the historical Google Doc is superseded.
 _Avoid_: Rules doc, bylaws
 
+**Team**:
+One manager's entry in one season, with that season's name, logo, seed and roster. A manager has a new Team every season.
+_Avoid_: Franchise, squad; "team" for the manager across seasons
+
+**Player**:
+A real NFL player, or an NFL defense (D/ST), who can be on a Team. One Player is the same Player across seasons and across ESPN and Sleeper.
+_Avoid_: Using "player" for a manager
+
+**Call-Out**:
+The No. 1 seed's right to choose its semifinal opponent from the three teams left after the first round. The games the league played are the record, even where Sleeper shows a different bracket.
+_Avoid_: Re-seeding, bracket change
+
+**Toilet Bowl Loser**:
+The team that loses the Toilet Bowl final, having never won a Toilet Bowl matchup. Teams advance in the Toilet Bowl by losing.
+_Avoid_: Toilet Bowl champ, last place (that's the regular season's last-place finisher, the Glizzy Gobbler)
+
+**Inferred Starter**:
+A starter the source never named, identified by matching the missing points to real NFL results. Always shown as inferred, never as confirmed.
+
+**Less Certain Starter**:
+An Inferred Starter whose identification rests on a single week, with no other week on the same Team supporting it.
+
+**Unknown Starter**:
+A starter who could be any of several Players, or nobody at all. The possible Players can be listed, likeliest first, but none is credited with the start.
+_Avoid_: Inferred Starter (that's one named Player)
+
 ### Tour de Sport
 
 **Tour de Sport**:

@@ -19,8 +19,8 @@ import {
 
 interface loaderData {
     error: string | null,
-    headToHead: null | Database['public']['CompositeTypes']['head_to_head_object'][],
-    matchups: null | Database['public']['CompositeTypes']['game_details'][],
+    headToHead: null | Database['public']['Functions']['head_to_head']['Returns'][number][],
+    matchups: null | Database['public']['Views']['game_detail']['Row'][],
     team_one_id: number,
     team_two_id: number
 }
@@ -81,7 +81,7 @@ const loadHeadToHead = async ({request}: LoaderFunctionArgs): Promise<loaderData
     }
 }
 
-type HeadToHeadAlt = Database['public']['CompositeTypes']['head_to_head_object'] & {
+type HeadToHeadAlt = Database['public']['Functions']['head_to_head']['Returns'][number] & {
     record: string,
     playoff_record: string
 }
@@ -117,7 +117,7 @@ const StatRow = ({ leftValue, rightValue, label, isHigherBetter = true }: StatRo
 };
 
 const HeadToHeadStats = ({ head_to_head }: {
-    head_to_head: Database['public']['CompositeTypes']['head_to_head_object'][]
+    head_to_head: Database['public']['Functions']['head_to_head']['Returns'][number][]
 }) => {
     if (head_to_head.length < 2) {
         return <ErrorState message="No head-to-head record is available for this manager pair." />;
