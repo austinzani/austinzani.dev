@@ -11,6 +11,9 @@
     --color-accent: #ff8200;
     --color-accent-soft: #ffe1bd;
     --color-accent-ink: #19130d;
+    /* The accent as small text: dark enough on paper, light enough on black. */
+    --color-accent-text: color-mix(in srgb, var(--color-accent) 60%, black);
+    --color-accent-bright: color-mix(in srgb, var(--color-accent) 70%, white);
 }
 
 .dark {
@@ -25,6 +28,7 @@
     --color-grid-dot: rgba(246, 239, 227, 0.12);
     --color-accent-soft: #4a2a0a;
     --color-accent-ink: #f6efe3;
+    --color-accent-text: var(--color-accent-bright);
 }
 
 [data-accent="blue"] {

@@ -42,9 +42,19 @@ const signedOutMenuItems: FantasyMenuItem[] = [
   { label: "Sign In", to: "/fantasy_football/login" },
 ];
 
-export const FantasyMenu = ({ isMember }: { isMember: boolean }) => {
+const roundMenuButtonClass =
+  "h-10 w-10 rounded-full border border-zinc-700 hover:border-[#ffa64d] hover:text-[#ffa64d]";
+
+export const FantasyMenu = ({
+  isMember,
+  buttonClassName = roundMenuButtonClass,
+}: {
+  isMember: boolean;
+  buttonClassName?: string;
+}) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const menuItems = [
     ...baseMenuItems,
     ...(isMember ? memberMenuItems : signedOutMenuItems),
@@ -61,6 +71,7 @@ export const FantasyMenu = ({ isMember }: { isMember: boolean }) => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsMenuOpen(false);
+        buttonRef.current?.focus();
       }
     };
 
@@ -75,6 +86,7 @@ export const FantasyMenu = ({ isMember }: { isMember: boolean }) => {
   return (
     <div className="relative" ref={menuRef}>
       <button
+        ref={buttonRef}
         type="button"
         aria-label={
           isMenuOpen ? "Close fantasy football menu" : "Open fantasy football menu"
@@ -82,7 +94,7 @@ export const FantasyMenu = ({ isMember }: { isMember: boolean }) => {
         aria-expanded={isMenuOpen}
         aria-controls="fantasy-football-menu"
         onClick={() => setIsMenuOpen((isOpen) => !isOpen)}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-zinc-700 text-white transition hover:border-[#ffa64d] hover:text-[#ffa64d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffa64d]"
+        className={`inline-flex items-center justify-center text-white transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffa64d] ${buttonClassName}`}
       >
         <Icon name="ellipsis" className="h-4 w-4" />
       </button>

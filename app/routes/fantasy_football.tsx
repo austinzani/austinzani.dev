@@ -14,14 +14,19 @@ import {
 } from "~/components/FantasyFootballUI";
 import { TDS_SPORT_NAMES } from "~/utils/tour_de_sport/scoreboard";
 
-/** Route `handle` a child can export to opt out of the archive hero. */
-export type FantasyShellHandle = { ownHeader?: boolean };
+/**
+ * Route `handle` a child can export to opt out of the archive hero.
+ * `ownHeader` keeps the black menu bar above the page. `pageHeader` renders
+ * nothing: the page starts with <FantasyPageHeader>, which has the menu in it.
+ */
+export type FantasyShellHandle = { ownHeader?: boolean; pageHeader?: boolean };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
     const [leagueStats, memberStatus] = await Promise.all([
         getLeagueStats(),
         getFantasyMemberStatus(request),
     ]);
+    const imageBaseUrl = `${process.env.SUPABASE_URL}/storage/v1/object/public/fantasy-images/`;
     if (leagueStats.error) {
         return json({
             error: leagueStats.error,
@@ -34,6 +39,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             matchupCount: 0,
             latestChampionFirstName: null,
             isMember: memberStatus.isMember,
+            imageBaseUrl,
         }, { headers: memberStatus.headers })
     }
 
@@ -48,6 +54,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         matchupCount: leagueStats.matchupCount,
         latestChampionFirstName: leagueStats.latestChampionFirstName,
         isMember: memberStatus.isMember,
+        imageBaseUrl,
     }, { headers: memberStatus.headers })
 }
 
@@ -206,11 +213,14 @@ export default function Index() {
     const childHasOwnHeader = matches.some(
         (match) => (match.handle as FantasyShellHandle | undefined)?.ownHeader === true
     );
+    const childHasPageHeader = matches.some(
+        (match) => (match.handle as FantasyShellHandle | undefined)?.pageHeader === true
+    );
     const shouldUseArchiveShell = !location.pathname.includes("/login") && !childHasOwnHeader;
 
     return (
         <div className="w-full">
-            {shouldUseArchiveShell ? (
+            {childHasPageHeader ? null : shouldUseArchiveShell ? (
                 <>
                     <FantasyHero
                         eyebrow={
