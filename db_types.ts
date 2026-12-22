@@ -193,6 +193,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "draft_pick_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_season"
+            referencedColumns: ["team_id"]
+          },
+          {
             foreignKeyName: "draft_pick_year_fkey"
             columns: ["year"]
             isOneToOne: false
@@ -245,6 +252,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "team"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "final_roster_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_season"
+            referencedColumns: ["team_id"]
           },
         ]
       }
@@ -574,6 +588,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "team"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineup_entry_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_season"
+            referencedColumns: ["team_id"]
           },
         ]
       }
@@ -1788,6 +1809,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "transaction_item_from_team_id_fkey"
+            columns: ["from_team_id"]
+            isOneToOne: false
+            referencedRelation: "team_season"
+            referencedColumns: ["team_id"]
+          },
+          {
             foreignKeyName: "transaction_item_player_id_fkey"
             columns: ["player_id"]
             isOneToOne: false
@@ -1814,6 +1842,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "team"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_item_to_team_id_fkey"
+            columns: ["to_team_id"]
+            isOneToOne: false
+            referencedRelation: "team_season"
+            referencedColumns: ["team_id"]
           },
           {
             foreignKeyName: "transaction_item_transaction_id_fkey"
@@ -1851,6 +1886,7 @@ export type Database = {
           is_winners_bracket: boolean | null
           low_point: string | null
           week: number | null
+          winning_manager_id: number | null
           year: number | null
         }
         Relationships: [
@@ -1864,6 +1900,13 @@ export type Database = {
           {
             foreignKeyName: "game_home_team_fkey"
             columns: ["home_manager_id"]
+            isOneToOne: false
+            referencedRelation: "manager"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_winning_team_fkey"
+            columns: ["winning_manager_id"]
             isOneToOne: false
             referencedRelation: "manager"
             referencedColumns: ["id"]
@@ -1886,6 +1929,94 @@ export type Database = {
           year: number | null
         }
         Relationships: []
+      }
+      player_season_finish: {
+        Row: {
+          finish: number | null
+          games: number | null
+          player_id: number | null
+          points: number | null
+          position: string | null
+          year: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_week_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_week_points: {
+        Row: {
+          nfl_team: string | null
+          player_id: number | null
+          points: number | null
+          week: number | null
+          year: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_week_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "player"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      season_moves: {
+        Row: {
+          moves: number | null
+          moves_known: boolean | null
+          trades: number | null
+          year: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_year_fkey"
+            columns: ["year"]
+            isOneToOne: false
+            referencedRelation: "season"
+            referencedColumns: ["year"]
+          },
+        ]
+      }
+      team_season: {
+        Row: {
+          is_toilet_bowl_loser: boolean | null
+          league_points_per_game: number | null
+          logo_path: string | null
+          made_playoffs: boolean | null
+          manager_id: number | null
+          place: number | null
+          playoff_result: string | null
+          playoff_seed: number | null
+          points_per_game: number | null
+          team_id: number | null
+          team_name: string | null
+          trades: number | null
+          transactions: number | null
+          year: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_manager_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "manager"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_year_fkey"
+            columns: ["year"]
+            isOneToOne: false
+            referencedRelation: "season"
+            referencedColumns: ["year"]
+          },
+        ]
       }
     }
     Functions: {
@@ -1959,6 +2090,7 @@ export type Database = {
           is_winners_bracket: boolean | null
           low_point: string | null
           week: number | null
+          winning_manager_id: number | null
           year: number | null
         }[]
         SetofOptions: {
@@ -1973,6 +2105,49 @@ export type Database = {
         Returns: boolean
       }
       hot_dog_object_exists: { Args: { p_path: string }; Returns: boolean }
+      league_records: {
+        Args: never
+        Returns: {
+          manager_id: number
+          manager_name: string
+          opponent_id: number
+          opponent_name: string
+          opponent_points: number
+          place: number
+          points: number
+          record: string
+          title_years: number[]
+          total_seasons: number
+          trades: number
+          value: number
+          week: number
+          year: number
+        }[]
+      }
+      league_standings: {
+        Args: never
+        Returns: {
+          high_point_weeks: number
+          id: number
+          is_active: boolean
+          low_point_weeks: number
+          moves_per_season: number
+          name: string
+          playoff_games: number
+          playoff_trips: number
+          playoff_wins: number
+          points_vs_average: number
+          title_years: number[]
+          toilet_bowl_years: number[]
+          total_games: number
+          total_seasons: number
+          total_ties: number
+          total_wins: number
+          trades: number
+          transactions: number
+          win_pct: number
+        }[]
+      }
       manager_seasons: {
         Args: { manager_id: number }
         Returns: {
@@ -1996,21 +2171,40 @@ export type Database = {
           year: number
         }[]
       }
+      manager_top_players: {
+        Args: { manager_id: number; top_count?: number }
+        Returns: {
+          headshot_path: string
+          nfl_team: string
+          place: number
+          player_id: number
+          player_name: string
+          position: string
+          seasons: Json
+          start_points: number
+          starts: number
+        }[]
+      }
       matchup_box_score: {
         Args: { manager_id: number; season_year: number; selected_week: number }
         Returns: {
           certainty: string
           evidence: string
+          finish: number
           headshot_path: string
           is_home: boolean
           is_starter: boolean
           manager_id_out: number
+          nfl_team: string
+          opponent: string
           options: Json
           player_id: number
           player_name: string
           points: number
           position: string
+          season_points: number
           slot: string
+          stats: Json
           team_id: number
         }[]
       }
@@ -2027,17 +2221,78 @@ export type Database = {
       player_career: {
         Args: { player: number }
         Returns: {
+          acquired_by: string
+          acquired_week: number
+          bench_points: number
           bench_weeks: number
           best_start: number
+          draft_pick: number
+          draft_round: number
+          finish: number
+          from_manager_id: number
+          from_manager_name: string
+          full_rosters_known: boolean
+          inferred_starts: number
+          logo_path: string
           manager_id: number
           manager_name: string
+          nfl_team: string
+          position: string
+          season_bench_points: number
           season_games: number
+          season_no_team_points: number
           season_points: number
+          season_start_points: number
+          season_unstarted_points: number
           start_points: number
           starts: number
           team_id: number
           team_name: string
+          waiver_bid: number
+          weeks: number[]
           year: number
+        }[]
+      }
+      player_moves: {
+        Args: { player: number; season_year?: number }
+        Returns: {
+          also_moved: Json
+          bid: number
+          draft_pick: number
+          draft_round: number
+          from_manager_id: number
+          from_manager_name: string
+          occurred_at: string
+          to_manager_id: number
+          to_manager_name: string
+          type: string
+          week: number
+          year: number
+        }[]
+      }
+      player_nfl_team: {
+        Args: { player: number; season_year?: number }
+        Returns: string
+      }
+      player_search: {
+        Args: {
+          name_query?: string
+          page_offset?: number
+          page_size?: number
+          position_filter?: string
+        }
+        Returns: {
+          best_finish: number
+          best_finish_year: number
+          headshot_path: string
+          managers: number
+          nfl_team: string
+          player_id: number
+          player_name: string
+          position: string
+          start_points: number
+          starts: number
+          total_count: number
         }[]
       }
       player_season: {
@@ -2095,6 +2350,45 @@ export type Database = {
           total_wins: number
         }[]
       }
+      season_draft: {
+        Args: { season_year: number }
+        Returns: {
+          finish: number
+          headshot_path: string
+          logo_path: string
+          manager_id: number
+          manager_name: string
+          nfl_team: string
+          overall_pick: number
+          pick_in_round: number
+          player_id: number
+          player_name: string
+          position: string
+          round: number
+          season_points: number
+          team_id: number
+          team_name: string
+        }[]
+      }
+      season_waiver_bids: {
+        Args: { season_year: number }
+        Returns: {
+          bid: number
+          finish: number
+          headshot_path: string
+          manager_id: number
+          manager_name: string
+          nfl_team: string
+          player_id: number
+          player_name: string
+          position: string
+          season_points: number
+          start_points_after: number
+          starts_after: number
+          transaction_id: number
+          week: number
+        }[]
+      }
       tds_scoreboard: {
         Args: { p_season_year: number }
         Returns: {
@@ -2126,16 +2420,38 @@ export type Database = {
           snapshot_date: string
         }[]
       }
+      team_top_players: {
+        Args: { manager_id?: number; season_year?: number; top_count?: number }
+        Returns: {
+          finish: number
+          headshot_path: string
+          nfl_team: string
+          place: number
+          player_id: number
+          player_name: string
+          position: string
+          season_points: number
+          start_points: number
+          starts: number
+          team_id: number
+          team_manager_id: number
+          year: number
+        }[]
+      }
       trade_history: {
         Args: { season_year?: number }
         Returns: {
           faab: number
+          finish: number
           from_manager_id: number
           from_manager_name: string
+          headshot_path: string
+          nfl_team: string
           occurred_at: string
           player_id: number
           player_name: string
           position: string
+          season_points: number
           start_points_after: number
           starts_after: number
           to_manager_id: number
@@ -2171,6 +2487,7 @@ export type Database = {
           is_winners_bracket: boolean | null
           low_point: string | null
           week: number | null
+          winning_manager_id: number | null
           year: number | null
         }[]
         SetofOptions: {

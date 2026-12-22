@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read-only checks on the loaded league history. Exits 1 if anything is wrong.
 //   node scripts/fantasy/check.mjs [--season 2026] [--production]
-import { connect, readAll } from "./lib/db.mjs";
+import { check, connect, readAll } from "./lib/db.mjs";
 
 const argv = process.argv.slice(2);
 const only = argv.includes("--season") ? Number(argv[argv.indexOf("--season") + 1]) : null;
@@ -99,16 +99,96 @@ report("Every player the league has used is linked", players.filter((p) => used.
 const waiting = reviews.filter((r) => !r.resolved_player_id).map((r) => r.name);
 if (waiting.length) notes.push(`${waiting.length} players the league never used aren't linked to an NFL record: ${waiting.join(", ")}`);
 
+const nameOf = new Map(players.map((p) => [p.id, p.name]));
+// The page queries, against numbers worked out by hand. A live season keeps
+// growing, so 2026 is only checked through week 15.
+const rpc = async (name, args) => check(name, await db.rpc(name, args));
+const playerId = (name, position) => players.find((p) => p.name === name && p.position === position)?.id;
+const near = (a, b) => a != null && Math.abs(a - b) < 0.02;
+const add = (rows, column) => rows.reduce((n, r) => n + Number(r[column] ?? 0), 0);
+const expect = (rows) => rows.filter(([year]) => !only || year === only).flatMap(([year, what, got, want]) =>
+  ((typeof want === "number" ? near(got, want) : got === want) ? [] : [`${year} ${what}: ${got}, expected ${want}`]));
+const [mccaffrey, stafford, chase] = [["Christian McCaffrey", "RB"], ["Matthew Stafford", "QB"], ["Ja'Marr Chase", "WR"]].map((p) => playerId(...p));
+const [ccmc, staffordCareer, ccmcWeeks, chaseFinish, draft2025] = await Promise.all([
+  rpc("player_career", { player: mccaffrey }), rpc("player_career", { player: stafford }), rpc("player_season", { player: mccaffrey, season_year: 2026 }),
+  readAll(db, "player_season_finish", "*", (q) => q.eq("player_id", chase).eq("year", 2025), "year"), rpc("season_draft", { season_year: 2025 }),
+]);
+const in2024 = staffordCareer.filter((r) => r.year === 2024), through15 = ccmcWeeks.filter((w) => w.week <= 15);
+const spell = (manager) => through15.filter((w) => w.manager_name === manager);
+const weeksOf = (rows) => `${rows[0]?.week}-${rows.at(-1)?.week}`;
+report("Player pages show the right points", expect([
+  [2025, "McCaffrey season points", ccmc.find((r) => r.year === 2025)?.season_points, 404.9],
+  [2026, "McCaffrey for Elias", ccmc.find((r) => r.year === 2026 && r.manager_name === "elias zani")?.start_points, 144],
+  [2026, "McCaffrey's weeks with Elias", weeksOf(spell("elias zani")), "1-7"],
+  [2026, "McCaffrey for Aaron through week 15", add(spell("aaron zani").filter((w) => w.is_starter), "points"), 168.9],
+  [2026, "McCaffrey's weeks with Aaron through week 15", weeksOf(spell("aaron zani")), "8-15"],
+  [2026, "McCaffrey through week 15", add(through15, "points"), 312.9],
+  [2024, "Stafford's managers", new Set(in2024.map((r) => r.manager_id)).size, 4],
+  [2024, "Stafford's starts, bench and no team", add(in2024, "start_points") + add(in2024, "bench_points") + (in2024[0]?.season_no_team_points ?? 0), 214.58],
+  [2025, "Chase points", chaseFinish[0]?.points, 290],
+  [2025, "Chase finish", chaseFinish[0]?.finish, 4],
+  [2025, "Chase finish on the draft page", draft2025.find((d) => d.player_id === chase)?.finish, 4],
+]));
+if (!only) {
+  const records = Map.groupBy(await rpc("league_records"), (r) => r.record);
+  const low = records.get("lowest_score") ?? [], first = low[0];
+  const lowest = Math.min(...games.filter((g) => !g.is_bye_week).flatMap((g) => [g.home_score, g.away_score]).filter((s) => s > 0));
+  report("League records are full and leave out zeros", [
+    ...[...records].filter(([, rows]) => rows.length !== 5).map(([name, rows]) => `${name}: ${rows.length} rows`),
+    ...(records.size === 10 ? [] : [`${records.size} records, expected 10`]),
+    ...low.filter((r) => !(r.value > 0)).map((r) => `lowest score of ${r.value}`),
+    ...(near(first?.value, lowest) ? [] : [`lowest score ${first?.value}, games say ${lowest}`]),
+    ...(lowest < 33 || (first?.manager_name === "chad jewell" && first.year === 2011 && first.week === 7) ? [] : [`lowest score is ${first?.manager_name}, ${first?.year} W${first?.week}`]),
+  ]);
+}
+
 // Calculated points against the official score, for the player pages.
 const weekly = new Map((await Promise.all((only ? [only] : [...new Set(seasons.map((s) => s.year))]).map((y) => readAll(db, "player_week", "player_id,year,week,calculated_points", (q) => q.eq("year", y), "player_id,week")))).flat()
   .map((w) => [`${w.year}:${w.week}:${w.player_id}`, w.calculated_points]));
+
+// Season totals rebuilt from the tables: official points for weeks on a team,
+// calculated points for weeks with no lineup entry.
+const lastWeek = new Map(seasons.map((s) => [s.year, Math.min(s.current_week ?? Infinity, s.total_weeks)]));
+const rebuilt = new Map(), onTeam = new Set(), blank = () => ({ start: 0, bench: 0, none: 0 });
+const totalFor = (key) => rebuilt.get(key) ?? rebuilt.set(key, blank()).get(key);
+for (const l of lineups) {
+  if (!l.player_id) continue;
+  const { year } = teamById.get(l.team_id);
+  onTeam.add(`${year}:${l.week}:${l.player_id}`);
+  totalFor(`${year}:${l.player_id}`)[l.is_starter ? "start" : "bench"] += Number(l.points ?? 0);
+}
+for (const [key, points] of weekly) {
+  const [year, week, player] = key.split(":");
+  if (Number(week) <= lastWeek.get(Number(year)) && !onTeam.has(key)) totalFor(`${year}:${player}`).none += Number(points);
+}
+const finishes = await readAll(db, "player_season_finish", "year,player_id,points", seasonOf, "year,player_id");
+const finishPoints = new Map(finishes.map((f) => [`${f.year}:${f.player_id}`, f.points]));
+const leagueSeasons = [...new Set(lineups.filter((l) => l.player_id).map((l) => `${teamById.get(l.team_id).year}:${l.player_id}`))];
+report("Starts, bench and no-team weeks add up to season points", leagueSeasons.filter((key) => {
+  const t = totalFor(key);
+  return !near(t.start + t.bench + t.none, finishPoints.get(key) ?? 0);
+}), leagueSeasons.length);
+report("Player pages split the season the same way", [[mccaffrey, ccmc], [stafford, staffordCareer]].flatMap(([id, rows]) => rows.filter((r) => {
+  const t = rebuilt.get(`${r.year}:${id}`) ?? blank();
+  return (!only || r.year === only) && !(near(r.season_start_points, t.start) && (r.full_rosters_known
+    ? near(r.season_bench_points, t.bench) && near(r.season_no_team_points, t.none) : near(r.season_unstarted_points, t.none)));
+}).map((r) => `${nameOf.get(id)} ${r.year}`)));
+
+// Seasons where the player scored in the NFL after ours had ended.
+const weeklyBars = [["Christian McCaffrey", "RB", 2025, 404.9], ["Derrick Henry", "RB", 2024, 306.3], ["Josh Allen", "QB", 2018, 167.6]].filter(([, , year]) => !only || year === only);
+report("Weekly points add up to season points", (await Promise.all(weeklyBars.map(async ([name, position, year, want]) => {
+  const player = playerId(name, position);
+  const [weeks, career] = await Promise.all([rpc("player_season", { player, season_year: year }), rpc("player_career", { player })]);
+  const bars = add(weeks, "points"), season = career.find((r) => r.year === year)?.season_points;
+  return near(bars, want) && near(season, want) ? [] : [`${name} ${year}: weeks ${bars.toFixed(2)}, season ${season}, expected ${want}`];
+}))).flat(), weeklyBars.length);
+
 let same = 0; const differ = [];
 for (const l of lineups) {
   if (!l.player_id || l.points == null) continue;
   const { year } = teamById.get(l.team_id), mine = weekly.get(`${year}:${l.week}:${l.player_id}`) ?? 0;
   if (Math.abs(mine - l.points) < 0.02) same++; else differ.push({ year, week: l.week, player: l.player_id, mine, official: l.points });
 }
-const nameOf = new Map(players.map((p) => [p.id, p.name]));
 notes.push(`Calculated points match the official score for ${same} of ${same + differ.length} lineup entries; the official score is shown where they differ`);
 for (const [year, rows] of Map.groupBy(differ, (d) => d.year)) notes.push(`  ${year}: ${rows.length} differ, e.g. ${rows.slice(0, 2).map((d) => `${nameOf.get(d.player)} W${d.week} ${d.mine} v ${d.official}`).join("; ")}`);
 console.log(notes.map((n) => `· ${n}`).join("\n"));
