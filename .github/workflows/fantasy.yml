@@ -1,0 +1,58 @@
+# Fantasy football: weekly league sync.
+#
+# Every Tuesday from September to February, saves the last three weeks of the
+# league from Sleeper (scores, lineups, moves, stats) plus any new team images
+# and player photos, then checks the result. Rechecking old weeks picks up
+# stat corrections. Running it twice changes nothing.
+#
+# Uses the same SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets as
+# ingest.yml, plus SLEEPER_IDS (see scripts/fantasy/lib/sleeper.mjs). The schedule only runs from the default branch.
+name: Sync fantasy league
+
+on:
+  # 14:00 UTC is Tuesday morning US Eastern, after Monday night's game.
+  schedule:
+    - cron: "0 14 * 1,2,9-12 2"
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "Season to sync. Empty = the current one."
+        type: string
+        required: false
+        default: ""
+      weeks:
+        description: "Which weeks"
+        type: choice
+        options: [recent, all]
+        default: recent
+
+concurrency:
+  group: fantasy-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SLEEPER_IDS: ${{ secrets.SLEEPER_IDS }}
+      SEASON: ${{ inputs.season }}
+      WEEKS: ${{ inputs.weeks || 'recent' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sync the season
+        run: node scripts/fantasy/sync-sleeper.mjs ${SEASON:+--season "$SEASON"} --weeks "$WEEKS" --write --production
+      - name: Save new images
+        run: node scripts/fantasy/sync-images.mjs --write --production
+      - name: Check the result
+        run: node scripts/fantasy/check.mjs --production
