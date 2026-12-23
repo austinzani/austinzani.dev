@@ -85,7 +85,7 @@ console.log({
 if (!write) process.exit(0);
 
 await players.save(db);
-check("season", await db.from("season").update({ roster_slots: rosterSlots(league.settings), platform_league_id: String(league.id) }).eq("year", YEAR));
+check("season", await db.from("season").update({ roster_slots: rosterSlots(league.settings) }).eq("year", YEAR));
 const firstRound = new Map(picks.filter((p) => p.roundId === 1).map((p) => [p.teamId, p.roundPickNumber]));
 for (const [number, t] of teamOf)
   check("team", await db.from("team").update({ platform_team_id: number, draft_position: firstRound.get(number) ?? null }).eq("id", t.id));

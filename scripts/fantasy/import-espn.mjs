@@ -85,8 +85,7 @@ if (!write) process.exit(0);
 await players.save(db);
 const teamIds = teams.map((t) => t.id);
 for (const s of seasons)
-  check("season", await db.from("season").update({ roster_slots: s.slots, platform_league_id: "x" }).eq("year", s.year));
-check("season", await db.from("season").update({ platform_league_id: "x" }).eq("year", 2018));
+  check("season", await db.from("season").update({ roster_slots: s.slots }).eq("year", s.year));
 const firstRound = new Map(drafts.filter((d) => d.round === 1).map((d) => [team(d.year, d.team), d.pick]));
 for (const [key, t] of teamByEspn)
   check("team", await db.from("team").update({ platform_team_id: Number(key.split(":")[1]), draft_position: firstRound.get(t.id) ?? null }).eq("id", t.id));

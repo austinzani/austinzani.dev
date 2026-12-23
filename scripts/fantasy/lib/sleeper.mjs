@@ -38,7 +38,6 @@ export function seasonFrom(league, winners, losers) {
     // Type 2 is bidding. Sleeper stores week 99 when trades never close.
     waiver_budget: league.settings.waiver_type === 2 ? league.settings.waiver_budget : null,
     trade_deadline_week: trade_deadline && trade_deadline <= totalWeeks ? trade_deadline : null,
-    platform_league_id: league.league_id,
     champ_roster: final(winners),
     toilet_bowl_loser_roster: final(losers),
   };

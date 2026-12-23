@@ -13,7 +13,6 @@ ALTER TABLE public.season
     CHECK (status IN ('upcoming', 'regular_season', 'playoffs', 'complete')),
   ADD COLUMN current_week smallint,
   ADD COLUMN platform text CHECK (platform IN ('espn', 'sleeper')),
-  ADD COLUMN platform_league_id text,
   ADD COLUMN roster_slots text[],
   ADD COLUMN last_synced_at timestamptz;
 -- Every season stored so far is finished; new ones start as upcoming.

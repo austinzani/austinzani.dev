@@ -981,7 +981,6 @@ export type Database = {
           divisions: number
           last_synced_at: string | null
           platform: string | null
-          platform_league_id: string | null
           playoff_team_count: number
           regular_season_weeks: number
           roster_slots: string[] | null
@@ -999,7 +998,6 @@ export type Database = {
           divisions: number
           last_synced_at?: string | null
           platform?: string | null
-          platform_league_id?: string | null
           playoff_team_count: number
           regular_season_weeks: number
           roster_slots?: string[] | null
@@ -1017,7 +1015,6 @@ export type Database = {
           divisions?: number
           last_synced_at?: string | null
           platform?: string | null
-          platform_league_id?: string | null
           playoff_team_count?: number
           regular_season_weeks?: number
           roster_slots?: string[] | null
