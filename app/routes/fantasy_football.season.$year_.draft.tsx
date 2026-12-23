@@ -51,7 +51,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       .eq("year", year)
       .maybeSingle(),
     supabase.rpc("season_draft", { season_year: year }),
-    getPreview(request, "season", { year }),
+    getPreview(request, "draft", { year }),
   ]);
   if (!season.error && !season.data) throw new Response("No such season", { status: 404 });
 

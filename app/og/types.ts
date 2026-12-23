@@ -39,6 +39,8 @@ export type PreviewCard<Data> = {
   /** CDN cache for the PNG. Defaults to a day. */
   cacheSeconds?: number | ((data: Data) => number);
   fallback?: string;
+  /** Params the fallback card needs too, like the year. The rest are dropped. */
+  fallbackParams?: string[];
 };
 
 export function defineCard<Data>(card: PreviewCard<Data>): PreviewCard<Data> {

@@ -78,7 +78,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       countMoves("complete", "free_agent"),
       countMoves("failed", "waiver"),
       countMoves("complete", "commissioner").gte("occurred_at", commissionerMovesFrom(year)),
-      getPreview(request, "season", { year }),
+      getPreview(request, "moves", { year }),
     ]);
   if (!season.error && !season.data) throw new Response("No such season", { status: 404 });
 

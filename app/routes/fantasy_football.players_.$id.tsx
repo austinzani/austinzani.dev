@@ -61,7 +61,7 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const id = Number(idText);
 
   const [preview, player, career, games, picks, unfinished, possible] = await Promise.all([
-    getPreview(request, "league"),
+    getPreview(request, "player", { id }),
     supabase.from("player").select("id, name, position, headshot_path").eq("id", id).maybeSingle(),
     supabase.rpc("player_career", { player: id }),
     supabase
