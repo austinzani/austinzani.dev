@@ -17,6 +17,9 @@ type FantasyPageHeaderProps = {
   eyebrow?: ReactNode;
   /** One line under the title. */
   subtitle?: ReactNode;
+  /** A photo and a logo on either side of the title. */
+  titleStart?: ReactNode;
+  titleEnd?: ReactNode;
   /** The page one step up. Leave out on the four menu pages. */
   back?: { to: string; label: string };
   /** A band under the title, like HeaderFaceOff. */
@@ -33,6 +36,8 @@ export function FantasyPageHeader({
   title,
   eyebrow,
   subtitle,
+  titleStart,
+  titleEnd,
   back,
   children,
 }: FantasyPageHeaderProps) {
@@ -47,6 +52,10 @@ export function FantasyPageHeader({
     { name: "managers", label: "Managers", to: fantasyPaths.managers() },
     { name: "players", label: "Players", to: fantasyPaths.players() },
   ];
+
+  const heading = (
+    <h1 className="min-w-0 font-display text-[44px] leading-none [overflow-wrap:anywhere] wide:text-[60px]">{title}</h1>
+  );
 
   return (
     <header className="bg-black text-white dark:bg-[#050505]">
@@ -67,9 +76,15 @@ export function FantasyPageHeader({
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="font-display text-[44px] leading-none [overflow-wrap:anywhere] wide:text-[60px]">
-            {title}
-          </h1>
+          {titleStart || titleEnd ? (
+            <div className="flex items-center gap-4">
+              {titleStart}
+              {heading}
+              {titleEnd ? <span className="ml-auto shrink-0 wide:ml-0">{titleEnd}</span> : null}
+            </div>
+          ) : (
+            heading
+          )}
           {subtitle ? <p className="text-sm leading-[1.4] text-zinc-300">{subtitle}</p> : null}
         </div>
         <div className="-mx-[18px] flex border-t border-zinc-700 wide:mx-0 wide:shrink-0 wide:border-0">

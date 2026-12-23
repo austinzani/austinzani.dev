@@ -32,6 +32,7 @@ import { gameSlug } from "~/og/names";
 import type { FantasyShellHandle } from "~/routes/fantasy_football";
 import { formatTeamPoints, numberWord } from "~/utils/fantasy/labels";
 import { fantasyPaths } from "~/utils/fantasy/paths";
+import { withoutPopUp } from "~/utils/fantasy/player-pop-up";
 import {
   formatItems,
   playoffPicture,
@@ -136,7 +137,7 @@ export const meta: MetaFunction<typeof loader> = (args) =>
 // Sorting only changes the order of what's shown.
 export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
   const withoutSort = (url: URL) => {
-    const params = new URLSearchParams(url.search);
+    const params = new URLSearchParams(withoutPopUp(url.search));
     params.delete("sort");
     return `${url.pathname}?${params}`;
   };

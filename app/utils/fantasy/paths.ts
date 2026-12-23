@@ -33,6 +33,11 @@ export const fantasyPaths = {
   headToHead: (managerId: number, opponentId: number) =>
     withQuery(`${ROOT}/head_to_head`, { team_one: managerId, team_two: opponentId }),
   players: () => `${ROOT}/players`,
-  /** Pass the season when the link is about one season of theirs. */
+  /**
+   * Pass the season when the link is about one season of theirs. A click then
+   * opens the pop-up over the current page. A new tab gets the player's page.
+   */
   player: (playerId: number, season?: number) => withQuery(`${ROOT}/players/${playerId}`, { season }),
+  /** The pop-up's data, not a page. */
+  playerSeasonData: (playerId: number, season: number) => `${ROOT}/players/${playerId}/${season}`,
 };

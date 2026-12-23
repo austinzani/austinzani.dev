@@ -21,6 +21,8 @@ export { SortChips, StepControl, TwoWaySwitch, useUrlChoice } from "./controls";
 export { Chevron, ExpandableCard, KeyValueList, ListRow, StatGrid, useOpenCard } from "./rows";
 export { ManagerCircle, ManagerCircles } from "./managers";
 export { FinishBadge, NflLogo, PlayerName, PlayerPhoto, PlayerRow, SeasonLine } from "./players";
+export { PlayerPopUp, usePlayerPopUpLinks } from "./player-pop-up";
+export { PossibleStartsNote } from "./possible-starts";
 export type { FantasyPlayer } from "./players";
 export { useFantasyLeague } from "./use-fantasy-league";
 export { cardClass, contentClass, focusClass, labelClass } from "./styles";

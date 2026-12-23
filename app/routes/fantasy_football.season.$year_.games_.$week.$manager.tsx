@@ -1,4 +1,5 @@
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
+import type { ShouldRevalidateFunction } from "@remix-run/react";
 import { Link, isRouteErrorResponse, useLoaderData, useParams, useRouteError } from "@remix-run/react";
 
 import ErrorState from "~/components/ErrorState";
@@ -99,6 +100,10 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 const gameMeta = previewMeta();
 export const meta: MetaFunction<typeof loader> = (args) =>
   args.data ? gameMeta(args) : [{ title: "Game not found" }];
+
+// Only the player pop-up changes the query string here.
+export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) =>
+  currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search ? false : defaultShouldRevalidate;
 
 type MatchupData = NonNullable<ReturnType<typeof useLoaderData<typeof loader>>["data"]>;
 

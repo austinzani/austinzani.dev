@@ -31,7 +31,7 @@ One card file supplies both the text and the image, so they can't drift apart.
 | --- | --- |
 | `/`, plus any route without its own card (privacy, terms) | `home` (via the root loader) |
 | `/about` | `about` |
-| `/fantasy_football` (`/all_time` redirects here) | `league` |
+| `/fantasy_football` (`/all_time` redirects here), `/fantasy_football/managers`, `/fantasy_football/players`, `/fantasy_football/players/:id` | `league` |
 | `/fantasy_football/season/:year` | `season` |
 | `/fantasy_football/season/:year/games?week=` | `week`; `season` with `?view=playoffs` |
 | `/fantasy_football/season/:year/games/:week/:manager` | `matchup`; `week` for a bye |

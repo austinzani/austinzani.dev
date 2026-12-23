@@ -12,6 +12,7 @@ import {
     FantasyMenu,
     FantasyMenuBar,
 } from "~/components/FantasyFootballUI";
+import { PlayerPopUp, usePlayerPopUpLinks } from "~/components/FantasyParts";
 import { TDS_SPORT_NAMES } from "~/utils/tour_de_sport/scoreboard";
 
 /**
@@ -187,6 +188,7 @@ export default function Index() {
     } = useLoaderData<typeof loader>()
     const location = useLocation();
     const matches = useMatches();
+    const openPlayerPopUp = usePlayerPopUpLinks();
     const hero = getFantasyHeroCopy(location.pathname, latestChampionFirstName);
     // The login page and child routes flagged `ownHeader` bring their own headers.
     const childHasOwnHeader = matches.some(
@@ -218,12 +220,16 @@ export default function Index() {
                     <FantasyMenu isMember={isMember} />
                 </FantasyMenuBar>
             )}
-            <Outlet context={{
-                managers,
-                allTime,
-                years,
-                latestChampionFirstName
-            }} />
+            {/* Season links to players open the pop-up from any page in here. */}
+            <div onClickCapture={openPlayerPopUp}>
+                <Outlet context={{
+                    managers,
+                    allTime,
+                    years,
+                    latestChampionFirstName
+                }} />
+            </div>
+            <PlayerPopUp />
         </div>
 
     );

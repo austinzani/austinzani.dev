@@ -19,6 +19,8 @@ const photoSizes = {
   lineup: "h-11 w-11 wide:h-[54px] wide:w-[54px]",
   /** Draft cards. */
   card: "h-16 w-16 wide:h-[72px] wide:w-[72px]",
+  /** The top of the pop-up. */
+  popUp: "h-[68px] w-[68px]",
   /** The top of a player's own page. */
   hero: "h-[76px] w-[76px] wide:h-24 wide:w-24",
 };
@@ -60,12 +62,20 @@ export function PlayerPhoto({
 }
 
 /** A team's logo. Draws nothing when the team is unknown. */
-export function NflLogo({ team, onBlack = false }: { team: string | null; onBlack?: boolean }) {
+export function NflLogo({
+  team,
+  onBlack = false,
+  size = "regular",
+}: {
+  team: string | null;
+  onBlack?: boolean;
+  size?: "regular" | "hero";
+}) {
   return (
     <FantasyImage
       path={nflLogoPath(team)}
       alt={nflTeamName(team) ?? ""}
-      className={`inline-block h-[22px] w-[22px] object-contain align-middle ${onBlack ? edgeOnBlack : edgeInDarkTheme}`}
+      className={`inline-block ${size === "hero" ? "h-[34px] w-[34px]" : "h-[22px] w-[22px]"} shrink-0 object-contain align-middle ${onBlack ? edgeOnBlack : edgeInDarkTheme}`}
       fallback={null}
     />
   );
