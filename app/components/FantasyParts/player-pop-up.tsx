@@ -5,7 +5,7 @@ import ErrorState from "~/components/ErrorState";
 import type { PlayerSeasonData } from "~/routes/fantasy_football.players_.$id_.$season";
 import { finishLabel, formatPoints } from "~/utils/fantasy/labels";
 import { fantasyPaths } from "~/utils/fantasy/paths";
-import { playerHistory, type HistoryLine } from "~/utils/fantasy/player-history";
+import { playerHistory, rosterWeeks, type HistoryLine } from "~/utils/fantasy/player-history";
 import { nflTeamPlace, positionName, themOrHim } from "~/utils/fantasy/player-page";
 import { popUpFromLink, readPopUp, withPopUp, withoutPopUp, type PopUpTarget } from "~/utils/fantasy/player-pop-up";
 import { SortChips } from "./controls";
@@ -217,6 +217,7 @@ function SeasonBody({ data }: { data: PlayerSeasonData }) {
   const { shortName } = useFantasyLeague();
   const { player, year, rostersKnown } = data;
   const him = themOrHim(player.position);
+  const weeks = rosterWeeks(data);
   const history = playerHistory({ ...data, position: player.position, name: shortName });
   const stats = [
     { label: "Finish", value: data.finish === null ? "-" : finishLabel(player.position, data.finish) },
@@ -238,7 +239,7 @@ function SeasonBody({ data }: { data: PlayerSeasonData }) {
         {data.points === null && data.lastWeek ? (
           <p className="text-[13px] text-ink-muted">No stats in the weeks of the league's {year} season.</p>
         ) : null}
-        {data.weeks.length ? <WeekBars data={data} /> : null}
+        {weeks.length ? <WeekBars data={{ ...data, weeks }} /> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="font-display text-[25px] leading-[1.05]">How {player.position === "DST" ? "they" : "he"} moved</h3>
@@ -278,6 +279,8 @@ function WeekBars({ data }: { data: PlayerSeasonData }) {
       ? `started for ${who}${entry.isInferred ? ", inferred" : ""}`
       : who
       ? `on ${who}'s bench`
+      : entry.joinedLaterId
+      ? `picked up by ${shortName(entry.joinedLaterId)} after the games`
       : rostersKnown
       ? "on nobody's roster"
       : "no known start";

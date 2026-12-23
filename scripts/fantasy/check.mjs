@@ -173,6 +173,22 @@ if (!only) {
   }));
 }
 
+// Points after a trade or claim have to come from that team's own starts, and a
+// start belongs to one pickup only.
+const lineupOf = new Map(lineups.filter((l) => l.is_starter && l.player_id).map((l) => [`${l.team_id}:${l.player_id}:${l.week}`, Number(l.points ?? 0)]));
+const afterMoves = (await Promise.all(seasons.map(async ({ year }) => {
+  const [trades, bids] = await Promise.all([rpc("trade_history", { season_year: year }), rpc("season_waiver_bids", { season_year: year })]);
+  return [...trades.filter((t) => t.player_id && t.to_manager_id).map((t) => ({ ...t, manager_id: t.to_manager_id })), ...bids].map((m) => ({ ...m, year, team: teamOf.get(`${year}:${m.manager_id}`)?.id }));
+}))).flat();
+const claimed = new Set();
+report("Points after a move are that team's own starts, counted once", afterMoves.filter((m) => {
+  const keys = m.start_weeks_after.map((week) => `${m.team}:${m.player_id}:${week}`);
+  const isRight = keys.every((key) => lineupOf.has(key) && !claimed.has(key)) && m.start_weeks_after.every((week) => week >= m.week)
+    && keys.length === m.starts_after && Math.abs(keys.reduce((sum, key) => sum + lineupOf.get(key), 0) - m.start_points_after) < 0.005;
+  keys.forEach((key) => claimed.add(key));
+  return !isRight;
+}).map((m) => `${m.year} W${m.week} ${m.player_name}: ${m.start_points_after} in weeks ${m.start_weeks_after}`), afterMoves.length);
+
 // Calculated points against the official score, for the player pages.
 const weekly = new Map((await Promise.all((only ? [only] : [...new Set(seasons.map((s) => s.year))]).map((y) => readAll(db, "player_week", "player_id,year,week,calculated_points", (q) => q.eq("year", y), "player_id,week")))).flat()
   .map((w) => [`${w.year}:${w.week}:${w.player_id}`, w.calculated_points]));

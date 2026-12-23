@@ -85,12 +85,12 @@ export function NflLogo({
 export function PlayerName({ player }: { player: Pick<FantasyPlayer, "name" | "position" | "nflTeam"> }) {
   if (player.position === "DST" || !nflLogoPath(player.nflTeam)) return <>{player.name}</>;
 
-  // Keeps the logo on the same line as the last part of the name.
+  // Keeps the logo beside the last part of the name, which can still break if the space is narrower.
   const split = player.name.lastIndexOf(" ") + 1;
   return (
     <>
       {player.name.slice(0, split)}
-      <span className="whitespace-nowrap">
+      <span className="inline-block max-w-full [overflow-wrap:anywhere]">
         {player.name.slice(split)}
         <span className="ml-1.5 inline-block align-middle leading-none">
           <NflLogo team={player.nflTeam} />
@@ -109,7 +109,7 @@ export function FinishBadge({ position, finish }: { position: string; finish: nu
   );
 }
 
-/** "QB11, 281.8 in 2025", or that the player has no stats that season. */
+/** "QB11, 281.8 in 2025", or that the player has no stats that season. Leave the year out on a page about one season. */
 export function SeasonLine({
   position,
   finish,
@@ -119,12 +119,13 @@ export function SeasonLine({
   position: string;
   finish: number | null;
   points: number | null;
-  year: number;
+  year?: number;
 }) {
-  if (points === null) return <>No stats in {year}</>;
+  const when = year === undefined ? "" : ` in ${year}`;
+  if (points === null) return <>No stats{when}</>;
   return (
     <>
-      <span className="font-mono font-semibold">{finishLabel(position, finish)}</span>, {formatPoints(points)} in {year}
+      <span className="font-mono font-semibold">{finishLabel(position, finish)}</span>, {formatPoints(points)}{when}
     </>
   );
 }

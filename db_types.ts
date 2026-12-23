@@ -2050,6 +2050,14 @@ export type Database = {
           transactions: number
         }[]
       }
+      fantasy_week_times: {
+        Args: { season_year: number; week_number: number }
+        Returns: {
+          kickoff: string
+          over: string
+          sunday: string
+        }[]
+      }
       head_to_head: {
         Args: { team_one: number; team_two: number }
         Returns: {
@@ -2215,6 +2223,7 @@ export type Database = {
           team_id: number
         }[]
       }
+      move_during_week: { Args: { move_id: number }; Returns: number }
       opponents: {
         Args: { manager_id: number }
         Returns: {
@@ -2267,6 +2276,7 @@ export type Database = {
           bid: number
           draft_pick: number
           draft_round: number
+          during_week: number
           from_manager_id: number
           from_manager_name: string
           occurred_at: string
@@ -2381,19 +2391,30 @@ export type Database = {
         Args: { season_year: number }
         Returns: {
           bid: number
+          during_week: number
           finish: number
           headshot_path: string
           manager_id: number
           manager_name: string
           nfl_team: string
+          occurred_at: string
           player_id: number
           player_name: string
           position: string
           season_points: number
           start_points_after: number
+          start_weeks_after: number[]
           starts_after: number
           transaction_id: number
           week: number
+        }[]
+      }
+      starts_after_move: {
+        Args: { move_id: number; player: number; to_team: number }
+        Returns: {
+          points: number
+          starts: number
+          weeks: number[]
         }[]
       }
       tds_scoreboard: {
@@ -2448,6 +2469,7 @@ export type Database = {
       trade_history: {
         Args: { season_year?: number }
         Returns: {
+          during_week: number
           faab: number
           finish: number
           from_manager_id: number
@@ -2460,6 +2482,7 @@ export type Database = {
           position: string
           season_points: number
           start_points_after: number
+          start_weeks_after: number[]
           starts_after: number
           to_manager_id: number
           to_manager_name: string

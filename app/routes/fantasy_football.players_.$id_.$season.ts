@@ -20,6 +20,7 @@ export type PlayerSeasonData = {
   starts: number;
   rostersKnown: boolean;
   lastWeek: number;
+  totalWeeks: number;
   weeks: HistoryWeek[];
   moves: HistoryMove[];
   final: SeasonFinal | null;
@@ -75,6 +76,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
     starts: shown?.stints.reduce((sum, stint) => sum + stint.starts, 0) ?? 0,
     rostersKnown: year >= 2018,
     lastWeek: season.data.status === "upcoming" ? 0 : Math.min(season.data.current_week ?? totalWeeks, totalWeeks),
+    totalWeeks,
     weeks: (weeks.data ?? []).map((row) => ({
       week: row.week,
       points: row.points,
