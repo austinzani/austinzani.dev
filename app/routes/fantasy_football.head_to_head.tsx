@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { isRouteErrorResponse, useLoaderData, useRouteError } from "@remix-run/react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import ErrorState from "~/components/ErrorState";
 import {
@@ -68,7 +68,7 @@ export const meta: MetaFunction<typeof loader> = (args) =>
 
 type PairData = Extract<ReturnType<typeof useLoaderData<typeof loader>>, { status: "ready" }>;
 
-function StatComparison({ data: { left, right, stats } }: { data: PairData }) {
+function StatComparison({ data: { left, right, games, stats } }: { data: PairData }) {
   const { shortName } = useFantasyLeague();
   const numberClass = "font-mono text-base font-semibold";
   return (
@@ -100,6 +100,9 @@ function StatComparison({ data: { left, right, stats } }: { data: PairData }) {
       <p className="text-[13px] leading-[1.4] text-ink-muted">
         Counts every game, including playoff, consolation and Toilet Bowl games. Each kind of game shows wins. The
         better number is in color.
+        {games.some(({ wonOnBench }) => wonOnBench)
+          ? " A level game settled on bench points counts as a win, but not in the winning margins."
+          : null}
       </p>
     </FantasySection>
   );
@@ -178,6 +181,7 @@ function GameRow({ game, data, isOpen, onToggle, panelTop }: GameRowProps) {
   );
 }
 
+const WIDE_SCREEN = "(min-width: 1500px)";
 const PANEL_GAP = 24;
 const PANEL_HEIGHT = 240;
 
@@ -185,14 +189,24 @@ const gameKey = ({ year, week }: PairGame) => `${year}-${week}`;
 
 function GamesByMargin({ data }: { data: PairData }) {
   const { shortName } = useFantasyLeague();
-  const [openKey, setOpenKey] = useState<string | null>(gameKey(data.games[0]));
+  const [chosenKey, setChosenKey] = useState(gameKey(data.games[0]));
+  const [isClosed, setIsClosed] = useState(false);
   const [panelTop, setPanelTop] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  // The wide layout always keeps a game at the side, so a game closed on a narrower screen opens again.
+  useEffect(() => {
+    const wideScreen = window.matchMedia(WIDE_SCREEN);
+    const reopen = () => (wideScreen.matches ? setIsClosed(false) : undefined);
+    wideScreen.addEventListener("change", reopen);
+    return () => wideScreen.removeEventListener("change", reopen);
+  }, []);
   const toggle = (key: string) => {
-    if (!window.matchMedia("(min-width: 1500px)").matches) return setOpenKey(openKey === key ? null : key);
-    // The wide layout always keeps a game at the side, next to whichever part of the list is on screen.
-    // position: sticky can't do it because the site's body hides sideways overflow.
-    setOpenKey(key);
+    const isWide = window.matchMedia(WIDE_SCREEN).matches;
+    setIsClosed(!isWide && !isClosed && key === chosenKey);
+    setChosenKey(key);
+    if (!isWide) return;
+    // Next to whichever part of the list is on screen. position: sticky can't
+    // do it because the site's body hides sideways overflow.
     const section = listRef.current?.closest("section")?.getBoundingClientRect();
     if (section) setPanelTop(Math.max(0, Math.min(PANEL_GAP - section.top, section.height - PANEL_HEIGHT)));
   };
@@ -213,7 +227,7 @@ function GamesByMargin({ data }: { data: PairData }) {
             key={gameKey(game)}
             game={game}
             data={data}
-            isOpen={openKey === gameKey(game)}
+            isOpen={!isClosed && chosenKey === gameKey(game)}
             onToggle={() => toggle(gameKey(game))}
             panelTop={panelTop}
           />

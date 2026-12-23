@@ -1,8 +1,8 @@
 import { color, fitSize } from "../theme";
 import { defineCard } from "../types";
 import { Badge, Canvas, Col, Label, Mono, Row, Serif } from "../ui";
-import { formatScore, getShortName, intParam } from "../data.server";
-import { getWeek, isPlayed } from "../week.server";
+import { formatScore, getShortName, getTeamImages, intParam } from "../data.server";
+import { getWeek, isHomeWin, isPlayed } from "../week.server";
 
 type Data = {
   year: number;
@@ -23,20 +23,21 @@ export default defineCard<Data>({
     const games = result?.games.filter(isPlayed) ?? [];
     if (!result || !games.length) return null;
     const scores = games.flatMap((game) => [
-      { name: game.home_manager_name, score: game.home_score ?? 0, logo: game.home_logo },
-      { name: game.away_manager_name, score: game.away_score ?? 0, logo: game.away_logo },
+      { name: game.home_manager_name, score: game.home_score ?? 0, managerId: game.home_manager_id },
+      { name: game.away_manager_name, score: game.away_score ?? 0, managerId: game.away_manager_id },
     ]);
     const high = scores.reduce((best, entry) => (entry.score > best.score ? entry : best));
     const low = scores.reduce((worst, entry) => (entry.score < worst.score ? entry : worst));
     const closestGame = games.reduce((best, game) =>
       Math.abs((game.home_score ?? 0) - (game.away_score ?? 0)) < Math.abs((best.home_score ?? 0) - (best.away_score ?? 0)) ? game : best
     );
-    const homeWon = (closestGame.home_score ?? 0) >= (closestGame.away_score ?? 0);
+    const homeWon = isHomeWin(closestGame);
+    const teamImage = await getTeamImages(year, [high.managerId]);
     return {
       year,
       week,
       round: result.isFinalWeek ? "Championship week" : result.isPlayoffs ? "Playoffs" : null,
-      high: { name: shortName(high.name), score: high.score, logo: high.logo },
+      high: { name: shortName(high.name), score: high.score, logo: teamImage(high.managerId) },
       low: { name: shortName(low.name), score: low.score },
       closest: {
         winnerTeam: (homeWon ? closestGame.home_team : closestGame.away_team) ?? "",
@@ -48,7 +49,7 @@ export default defineCard<Data>({
   fallback: "league",
   text: ({ year, week, round, high, low, closest }) => ({
     title: `${year} · Week ${week}${round ? ` · ${round}` : ""}`,
-    description: `High: ${high.name} ${formatScore(high.score)}. Low: ${low.name} ${formatScore(low.score)}. Closest: ${closest.winnerTeam} over ${closest.loserTeam} by ${formatScore(closest.margin)}.`,
+    description: `High: ${high.name} ${formatScore(high.score, year)}. Low: ${low.name} ${formatScore(low.score, year)}. Closest: ${closest.winnerTeam} over ${closest.loserTeam} ${closest.margin ? `by ${formatScore(closest.margin, year)}` : "on bench points"}.`,
     alt: `Week ${week} of ${year}: high score, low score and closest game.`,
   }),
   render: async ({ year, week, round, high, low, closest }, { image }) => {
@@ -85,9 +86,9 @@ export default defineCard<Data>({
               <Badge src={logo} name={high.name} size={62} ringWidth={2} fill={color.ink} />
               <Serif size={52} style={{ lineHeight: 1 }}>{high.name}</Serif>
             </Row>,
-            formatScore(high.score)
+            formatScore(high.score, year)
           )}
-          {statRow("Low", color.muted, <Serif size={52} style={{ lineHeight: 1 }}>{low.name}</Serif>, formatScore(low.score))}
+          {statRow("Low", color.muted, <Serif size={52} style={{ lineHeight: 1 }}>{low.name}</Serif>, formatScore(low.score, year))}
           {statRow(
             "Closest",
             color.muted,
@@ -95,7 +96,7 @@ export default defineCard<Data>({
               <Serif size={closestSize} style={{ lineHeight: 1.05 }}>{closest.winnerTeam}</Serif>
               <Serif size={closestSize} italic tint={color.muted} style={{ lineHeight: 1.05 }}>{`over ${closest.loserTeam}`}</Serif>
             </Col>,
-            `+${formatScore(closest.margin)}`,
+            closest.margin ? `+${formatScore(closest.margin, year)}` : "Bench",
             true
           )}
         </Col>

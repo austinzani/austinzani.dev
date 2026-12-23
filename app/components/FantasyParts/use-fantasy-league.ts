@@ -5,7 +5,7 @@ import { managerName, shortManagerNames } from "~/utils/fantasy/labels";
 type LeagueData = {
   error: unknown;
   managers: { id: number; name: string }[];
-  years: { key: string }[];
+  years: number[];
   isMember: boolean;
   imageBaseUrl: string;
 };
@@ -18,14 +18,13 @@ export function useFantasyLeague() {
     const managers = data?.managers ?? [];
     const fullNames = Object.fromEntries(managers.map(({ id, name }) => [id, managerName(name)]));
     const shortNames = shortManagerNames(managers);
-    const newestSeason = Number(data?.years.find((year) => year.key !== "all_time")?.key);
 
     return {
       /** True when the league's data couldn't be loaded, so names and lists are empty. */
       hasError: !data || Boolean(data.error),
       isMember: data?.isMember ?? false,
       /** The newest season there is, finished or not. */
-      latestSeason: newestSeason || null,
+      latestSeason: data?.years[0] ?? null,
       /** "Sam Jones" */
       fullName: (managerId: number): string => fullNames[managerId] ?? "Unknown manager",
       /** "Sam", or "Pat S" where two managers share a first name. */

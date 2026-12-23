@@ -1,4 +1,5 @@
 import supabase from "~/utils/supabase";
+import { formatTeamPoints } from "~/utils/fantasy/labels";
 import { shortNameLookup } from "./names";
 
 type Manager = { id: number; name: string };
@@ -30,8 +31,18 @@ export function intParam(params: URLSearchParams, key: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-export const formatScore = (value: number | null | undefined) =>
-  value === null || value === undefined ? "—" : value.toFixed(2);
+export const formatScore = (value: number | null | undefined, year: number) =>
+  value === null || value === undefined ? "—" : formatTeamPoints(value, year);
 
-export const formatPoints = (value: number | null | undefined) =>
-  (value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** A team's saved image, by manager. The original file, because the image renderer can't draw the pages' WebP copy. */
+export async function getTeamImages(year: number, managerIds: readonly (number | null)[]) {
+  const { data } = await supabase
+    .from("team")
+    .select("manager, logo_original_path")
+    .eq("year", year)
+    .in("manager", managerIds.filter((id): id is number => id !== null));
+  return (managerId: number | null) => {
+    const path = data?.find((team) => team.manager === managerId)?.logo_original_path;
+    return path ? supabase.storage.from("fantasy-images").getPublicUrl(path).data.publicUrl : null;
+  };
+}

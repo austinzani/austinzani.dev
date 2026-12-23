@@ -3,7 +3,6 @@ import { Outlet, useLoaderData, useLocation, useMatches, useOutletContext } from
 import type { ShouldRevalidateFunction } from "@remix-run/react";
 
 import type { LoaderFunctionArgs } from "@remix-run/node";
-import type { Database } from "../../db_types";
 import { getLeagueStats } from "~/utils/league-stats.server";
 import { getFantasyMemberStatus } from "~/utils/fantasy-auth.server";
 import {
@@ -32,12 +31,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         return json({
             error: leagueStats.error,
             managers: [],
-            allTime: [],
             years: [],
-            seasonCount: 0,
-            activeTeamCount: 0,
-            teamSeasonCount: 0,
-            matchupCount: 0,
             latestChampionFirstName: null,
             isMember: memberStatus.isMember,
             imageBaseUrl,
@@ -47,12 +41,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return json({
         error: null,
         managers: leagueStats.managers,
-        allTime: leagueStats.allTime,
         years: leagueStats.years,
-        seasonCount: leagueStats.seasonCount,
-        activeTeamCount: leagueStats.activeTeamCount,
-        teamSeasonCount: leagueStats.teamSeasonCount,
-        matchupCount: leagueStats.matchupCount,
         latestChampionFirstName: leagueStats.latestChampionFirstName,
         isMember: memberStatus.isMember,
         imageBaseUrl,
@@ -69,37 +58,9 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 
     return false;
 }
-type ContextType = { managers: {id: number, name: string}[], allTime: Database["public"]["Functions"]["all_time"]["Returns"][number][], years: {key: string, value: string}[], latestChampionFirstName: string | null }
+type ContextType = { years: number[], latestChampionFirstName: string | null }
 
 function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | null) {
-    if (pathname.includes("/season/")) {
-        const year = pathname.split("/season/")[1]?.split("/")[0];
-        return {
-            eyebrow: "Season Archive",
-            title: `${year} Season`,
-            subtitle: "Standings, scoring notes, and week-by-week matchup history.",
-            showBack: true,
-        };
-    }
-
-    if (pathname.includes("/manager/")) {
-        return {
-            eyebrow: "Manager File",
-            title: "Manager Ledger",
-            subtitle: "Season history, all-time profile, and rivalry records.",
-            showBack: true,
-        };
-    }
-
-    if (pathname.includes("/head_to_head")) {
-        return {
-            eyebrow: "Head-to-Head",
-            title: "Rivalry Report",
-            subtitle: "All-time comparison plus the complete matchup history.",
-            showBack: true,
-        };
-    }
-
     if (pathname.includes("/tour_de_sport/admin")) {
         return {
             eyebrow: "Commissioner Console",
@@ -180,8 +141,6 @@ function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | 
 
 export default function Index() {
     const {
-        managers,
-        allTime,
         years,
         latestChampionFirstName,
         isMember,
@@ -223,8 +182,6 @@ export default function Index() {
             {/* Season links to players open the pop-up from any page in here. */}
             <div onClickCapture={openPlayerPopUp}>
                 <Outlet context={{
-                    managers,
-                    allTime,
                     years,
                     latestChampionFirstName
                 }} />

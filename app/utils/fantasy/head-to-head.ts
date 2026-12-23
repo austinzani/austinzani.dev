@@ -94,6 +94,8 @@ export function comparePair(games: readonly PairGame[], [leftTitles, rightTitles
   const points = (side: PairSide) => total(games.map((game) => game[side]));
   const winsOf = (kind: PairGame["kind"]) => (side: PairSide) =>
     whole(wonBy(games, side).filter((game) => game.kind === kind).length);
+  // Games settled on bench points were level, so they have no margin.
+  const pointsWins = (side: PairSide) => wonBy(games, side).filter(({ wonOnBench }) => !wonOnBench);
   const lastYear = Math.max(...games.map(({ year }) => year));
 
   return [
@@ -107,11 +109,11 @@ export function comparePair(games: readonly PairGame[], [leftTitles, rightTitles
       return { amount: average, text: formatPoints(average) };
     }),
     compare("Biggest win by", (side) => {
-      const [biggest] = wonBy(games, side).sort((a, b) => margin(b) - margin(a));
+      const [biggest] = pointsWins(side).sort((a, b) => margin(b) - margin(a));
       return biggest ? { amount: margin(biggest), text: formatTeamPoints(margin(biggest), biggest.year) } : null;
     }),
     compare("Average win by", (side) => {
-      const wins = wonBy(games, side);
+      const wins = pointsWins(side);
       if (!wins.length) return null;
       const average = total(wins.map(margin)) / wins.length;
       return { amount: average, text: formatPoints(average) };

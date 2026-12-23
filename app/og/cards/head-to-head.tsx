@@ -2,11 +2,11 @@ import supabase from "~/utils/supabase";
 import { color } from "../theme";
 import { defineCard } from "../types";
 import { Badge, Canvas, Col, Label, Row, Serif } from "../ui";
-import { formatPoints, getManagers, getSeasons, getShortName, intParam } from "../data.server";
+import { formatScore, getManagers, getSeasons, getShortName, intParam } from "../data.server";
 import { pairGames, pairRecord, type PairSide } from "~/utils/fantasy/head-to-head";
 
 type Side = { name: string; wins: number; playoffWins: number; points: number };
-type Data = { left: Side; right: Side; meetings: number; playoffGames: number };
+type Data = { left: Side; right: Side; meetings: number; playoffGames: number; lastYear: number };
 
 /**
  * /fantasy_football/head_to_head?team_one=&team_two=. Record leader on the
@@ -39,17 +39,17 @@ export default defineCard<Data>({
     const b = sideFor(two, "right");
     if (!a || !b) return null;
     const [left, right] = b.wins > a.wins ? [b, a] : [a, b];
-    return { left, right, meetings: games.length, playoffGames: playoffGames.length };
+    return { left, right, meetings: games.length, playoffGames: playoffGames.length, lastYear: Math.max(...games.map(({ year }) => year)) };
   },
   fallback: "league",
-  text: ({ left, right, meetings, playoffGames }) => ({
+  text: ({ left, right, meetings, playoffGames, lastYear }) => ({
     title: `${left.name} vs ${right.name} · ${meetings ? `${left.wins}–${right.wins} all time` : "never met"}`,
     description: meetings
-      ? `${meetings} meeting${meetings === 1 ? "" : "s"}${playoffGames ? `, ${left.playoffWins}–${right.playoffWins} in the playoffs` : ""}. Points: ${formatPoints(left.points)} to ${formatPoints(right.points)}.`
+      ? `${meetings} meeting${meetings === 1 ? "" : "s"}${playoffGames ? `, ${left.playoffWins}–${right.playoffWins} in the playoffs` : ""}. Points: ${formatScore(left.points, lastYear)} to ${formatScore(right.points, lastYear)}.`
       : `${left.name} and ${right.name} haven't played each other yet.`,
     alt: `${left.name} vs ${right.name} head-to-head record.`,
   }),
-  render: ({ left, right, meetings, playoffGames }) => {
+  render: ({ left, right, meetings, playoffGames, lastYear }) => {
     const tied = left.wins === right.wins;
     const person = (side: Side, leading: boolean) => (
       <Col style={{ width: 260, alignItems: "center", gap: 16, flexShrink: 0 }}>
@@ -70,7 +70,7 @@ export default defineCard<Data>({
           {person(right, false)}
         </Row>
         <Label size={19} tint={color.nightMuted}>
-          {[playoffGames ? `Playoffs ${left.playoffWins}–${right.playoffWins}` : null, `Points ${formatPoints(left.points)} to ${formatPoints(right.points)}`]
+          {[playoffGames ? `Playoffs ${left.playoffWins}–${right.playoffWins}` : null, `Points ${formatScore(left.points, lastYear)} to ${formatScore(right.points, lastYear)}`]
             .filter(Boolean)
             .join(" · ")}
         </Label>

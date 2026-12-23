@@ -2,7 +2,7 @@ import supabase from "~/utils/supabase";
 import { color } from "../theme";
 import { defineCard } from "../types";
 import { Badge, Col, Label, Serif, TicketNotches, Canvas } from "../ui";
-import { getSeasons, getShortName } from "../data.server";
+import { getSeasons, getShortName, getTeamImages } from "../data.server";
 
 type Data = { seasons: number; managers: number; founded: number; champ: { name: string; year: number; logo: string | null } | null };
 
@@ -15,14 +15,14 @@ export default defineCard<Data>({
     const latestWithChamp = seasons.find((season) => season.champ !== null);
     let champ: Data["champ"] = null;
     if (latestWithChamp?.champ) {
-      const [{ data: manager }, { data: careers }] = await Promise.all([
+      const [{ data: manager }, teamImage] = await Promise.all([
         supabase.from("manager").select("name").eq("id", latestWithChamp.champ).maybeSingle(),
-        supabase.rpc("manager_seasons", { manager_id: latestWithChamp.champ }),
+        getTeamImages(latestWithChamp.year, [latestWithChamp.champ]),
       ]);
       champ = {
         name: shortName(manager?.name),
         year: latestWithChamp.year,
-        logo: careers?.find((season) => season.year === latestWithChamp.year)?.logo ?? null,
+        logo: teamImage(latestWithChamp.champ),
       };
     }
     return {

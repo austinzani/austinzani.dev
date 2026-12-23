@@ -2,7 +2,7 @@ import supabase from "~/utils/supabase";
 import { color, fitSize } from "../theme";
 import { defineCard } from "../types";
 import { Badge, Banner, Canvas, Col, Label, Mono, Row, Serif } from "../ui";
-import { formatScore, getShortName, intParam } from "../data.server";
+import { formatScore, getShortName, getTeamImages, intParam } from "../data.server";
 
 type Champion = {
   kind: "final";
@@ -48,7 +48,7 @@ export default defineCard<Data>({
           kind: "final",
           year,
           name: shortName(champ.name),
-          logo: champIsHome ? game.home_logo : game.away_logo,
+          logo: (await getTeamImages(year, [season.champ]))(season.champ),
           week: game.week ?? 0,
           winnerTeam: (champIsHome ? game.home_team : game.away_team) ?? "",
           loserTeam: (champIsHome ? game.away_team : game.home_team) ?? "",
@@ -70,7 +70,7 @@ export default defineCard<Data>({
     data.kind === "final"
       ? {
           title: `${data.year} Season · ${data.name} wins it all`,
-          description: `${data.winnerTeam} beat ${data.loserTeam} ${formatScore(data.winnerScore)}–${formatScore(data.loserScore)} in the final.${
+          description: `${data.winnerTeam} beat ${data.loserTeam} ${formatScore(data.winnerScore, data.year)}–${formatScore(data.loserScore, data.year)} in the final.${
             data.record ? ` ${data.record} in the regular season.` : ""
           }`,
           alt: `${data.year} champion ${data.name}.`,
@@ -120,8 +120,8 @@ export default defineCard<Data>({
         <Col style={{ boxSizing: "border-box", flex: 1, minWidth: 0, height: 630, justifyContent: "center", gap: 24 }}>
           <Label size={22} tint={color.nightAccent}>{`Final · Week ${data.week}`}</Label>
           <Col style={{ gap: 4 }}>
-            <Mono size={84}>{formatScore(data.winnerScore)}</Mono>
-            <Mono size={84} tint={color.nightMuted}>{formatScore(data.loserScore)}</Mono>
+            <Mono size={84}>{formatScore(data.winnerScore, data.year)}</Mono>
+            <Mono size={84} tint={color.nightMuted}>{formatScore(data.loserScore, data.year)}</Mono>
           </Col>
           <div style={{ display: "flex", flexWrap: "wrap", fontFamily: "Instrument Serif", fontSize: fitSize(data.winnerTeam + data.loserTeam, [[36, 40], [50, 34]], 30), lineHeight: 1.2 }}>
             <span style={{ fontStyle: "italic" }}>{data.winnerTeam}</span>

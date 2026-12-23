@@ -231,10 +231,9 @@ function Records({ records }: { records: LeagueRecord[] }) {
 
 export default function LeagueHome() {
   const { standings, records, hasError } = useLoaderData<typeof loader>();
-  const { years, latestChampionFirstName } = useFootballContext();
+  const { years: seasons, latestChampionFirstName } = useFootballContext();
   const { hasError: hasLeagueError } = useFantasyLeague();
   const [view, setView] = useUrlChoice("view", ["standings", "records"]);
-  const seasons = years.map((year) => Number(year.key)).filter(Boolean);
 
   return (
     <>

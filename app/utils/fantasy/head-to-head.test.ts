@@ -108,12 +108,19 @@ describe("comparePair", () => {
     expect(valueOf("Points")).toEqual(["452.50", "466.75", "right"]);
     expect(valueOf("Points a game")).toEqual(["90.5", "93.3", "right"]);
     expect(valueOf("Biggest win by")).toEqual(["20.25", "20.00", "left"]);
-    expect(valueOf("Average win by")).toEqual(["12.6", "13.2", "right"]);
+    expect(valueOf("Average win by")).toEqual(["12.6", "19.8", "right"]);
   });
 
   it("shows no margin for a manager who never won", () => {
     expect(valueOf("Biggest win by", [games[0]])).toEqual(["20.25", "-", "left"]);
     expect(valueOf("Average win by", [games[0]])).toEqual(["20.3", "-", "left"]);
+  });
+
+  it("shows no margin for a manager whose only win was on bench points", () => {
+    const onBench = [games[0], games[4]];
+    expect(valueOf("Regular season", onBench)).toEqual(["0", "1", "right"]);
+    expect(valueOf("Biggest win by", onBench)).toEqual(["20.25", "-", "left"]);
+    expect(valueOf("Average win by", onBench)).toEqual(["20.3", "-", "left"]);
   });
 
   it("marks neither side when the shown numbers match", () => {

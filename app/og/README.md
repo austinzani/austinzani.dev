@@ -32,7 +32,7 @@ One card file supplies both the text and the image, so they can't drift apart.
 | `/`, plus any route without its own card (privacy, terms) | `home` (via the root loader) |
 | `/about` | `about` |
 | `/fantasy_football` (`/all_time` redirects here), `/fantasy_football/managers`, `/fantasy_football/players`, `/fantasy_football/players/:id` | `league` |
-| `/fantasy_football/season/:year` | `season` |
+| `/fantasy_football/season/:year`, `/season/:year/draft`, `/season/:year/moves` | `season` |
 | `/fantasy_football/season/:year/games?week=` | `week`; `season` with `?view=playoffs` |
 | `/fantasy_football/season/:year/games/:week/:manager` | `matchup`; `week` for a bye |
 | `/fantasy_football/manager/:id` | `manager` |
@@ -48,7 +48,7 @@ One card file supplies both the text and the image, so they can't drift apart.
 ## Rules the cards follow
 
 - **No unrevealed albums.** `top-25-album` checks `isCountdownAlbumRevealed` (in `~/utils/album-of-the-year`) before it queries anything. Before the reveal it renders a wrapped gift that shows only the reveal date.
-- **No team names or logos on person cards.** Team names change every year, so the manager and head-to-head cards show people only. Season, week and matchup cards do show that year's team names and logos, because they describe that year.
+- **No team names or logos on person cards.** Team names change every year, so the manager and head-to-head cards show people only. Season, week and matchup cards do show that year's team names and logos, because they describe that year. Get the logo with `getTeamImages()` from `data.server.ts`: many of the original links are dead.
 - **No full last names.** Use `getShortName()` from `data.server.ts`.
 - **Cache busting.** Unfurlers cache images by URL, so `getPreview` adds `v=<hash of title + description>`. When the text changes, the image URL changes too.
 

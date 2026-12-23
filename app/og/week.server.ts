@@ -17,3 +17,9 @@ export async function getWeek(year: number, week: number) {
 
 export const isPlayed = (game: Game) =>
   !game.is_bye_week && game.home_score !== null && game.away_score !== null && (game.home_score > 0 || game.away_score > 0);
+
+/** Level games were settled on bench points, so the scores can't say who won. */
+export const isHomeWin = (game: Game) =>
+  game.winning_manager_id
+    ? game.winning_manager_id === game.home_manager_id
+    : (game.home_score ?? 0) >= (game.away_score ?? 0);
