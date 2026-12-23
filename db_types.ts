@@ -2025,6 +2025,16 @@ export type Database = {
           },
         ]
       }
+      week_high_low: {
+        Row: {
+          is_high: boolean | null
+          is_low: boolean | null
+          manager_id: number | null
+          week: number | null
+          year: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       all_time: {
