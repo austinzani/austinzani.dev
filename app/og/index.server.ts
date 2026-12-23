@@ -1,13 +1,16 @@
 import { createRenderContext, renderPng } from "./render.server";
 import type { Preview, PreviewCard } from "./types";
 import about from "./cards/about";
+import draft from "./cards/draft";
 import headToHead from "./cards/head-to-head";
 import home from "./cards/home";
 import league from "./cards/league";
 import manager from "./cards/manager";
 import matchup from "./cards/matchup";
 import members from "./cards/members";
+import moves from "./cards/moves";
 import musicShare from "./cards/music-share";
+import player from "./cards/player";
 import randomAlbum from "./cards/random-album";
 import season from "./cards/season";
 import top100 from "./cards/top-100";
@@ -26,6 +29,9 @@ const cards: Record<string, PreviewCard<any>> = {
   week,
   matchup,
   manager,
+  player,
+  draft,
+  moves,
   "head-to-head": headToHead,
   "tour-de-sport": tourDeSport,
   members,
@@ -64,7 +70,10 @@ async function loadCard(id: string, search: URLSearchParams, depth = 0): Promise
     console.error(`[og] ${id} load failed`, error);
   }
   if (data !== null) return { id, card, data, search };
-  if (card.fallback && depth < 3) return loadCard(card.fallback, new URLSearchParams(), depth + 1);
+  if (card.fallback && depth < 3) {
+    const kept = Object.fromEntries((card.fallbackParams ?? []).map((key) => [key, search.get(key)]));
+    return loadCard(card.fallback, toSearchParams(kept), depth + 1);
+  }
   return null;
 }
 

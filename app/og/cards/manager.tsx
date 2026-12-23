@@ -8,6 +8,9 @@ import { managerChart, type ManagerChart, type ManagerSeason } from "../manager-
 type Data = { name: string; seasons: ManagerSeason[]; chart: ManagerChart; wins: number; losses: number; playoffs: number; titles: number[] };
 
 const shortYear = (year: number) => `’${String(year).slice(-2)}`;
+const yearSpan = (from: number, to: number) => (from === to ? `${from}` : `${from}–${String(to).slice(-2)}`);
+const earlierPlayoffs = ({ from, to, playoffs }: Extract<ManagerChart, { kind: "trimmed" }>["earlier"]) =>
+  from === to ? (playoffs ? "Playoffs" : "No playoffs") : `${playoffs} playoff${playoffs === 1 ? "" : "s"}`;
 const BAR_AREA = 240;
 
 /**
@@ -150,9 +153,9 @@ function Bars({ chart }: { chart: Exclude<ManagerChart, { kind: "tiles" }> }) {
               padding: 14,
             }}
           >
-            <Label size={14}>{`${chart.earlier.from}–${String(chart.earlier.to).slice(-2)}`}</Label>
+            <Label size={14}>{yearSpan(chart.earlier.from, chart.earlier.to)}</Label>
             <Mono size={30}>{`${chart.earlier.wins}–${chart.earlier.losses}`}</Mono>
-            <Label size={14} tint={color.accentDeep}>{`${chart.earlier.playoffs} playoffs`}</Label>
+            <Label size={14} tint={color.accentDeep}>{earlierPlayoffs(chart.earlier)}</Label>
           </Col>
         ) : null}
         <Row style={{ boxSizing: "border-box", flex: 1, height: 250, alignItems: "flex-end", gap: 8, borderBottom: `3px solid ${color.ink}` }}>

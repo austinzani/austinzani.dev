@@ -41,7 +41,7 @@ export default function ScrollablePills({ items, selectedKey, onSelectionChange 
             
             <div 
                 ref={scrollRef}
-                className="flex w-full gap-2.5 overflow-x-auto no-scrollbar"
+                className="flex w-full gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 onScroll={checkScroll}
             >
                 {items.map((item) => (

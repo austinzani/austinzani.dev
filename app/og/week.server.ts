@@ -1,7 +1,7 @@
 import supabase from "~/utils/supabase";
 import type { Database } from "../../db_types";
 
-export type Game = Database["public"]["CompositeTypes"]["game_details"];
+export type Game = Database["public"]["Views"]["game_detail"]["Row"];
 
 /** One week's games plus the round name used in kickers ("Playoffs", "Championship"). */
 export async function getWeek(year: number, week: number) {
@@ -17,3 +17,9 @@ export async function getWeek(year: number, week: number) {
 
 export const isPlayed = (game: Game) =>
   !game.is_bye_week && game.home_score !== null && game.away_score !== null && (game.home_score > 0 || game.away_score > 0);
+
+/** Level games were settled on bench points, so the scores can't say who won. */
+export const isHomeWin = (game: Game) =>
+  game.winning_manager_id
+    ? game.winning_manager_id === game.home_manager_id
+    : (game.home_score ?? 0) >= (game.away_score ?? 0);

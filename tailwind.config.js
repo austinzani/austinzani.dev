@@ -11,6 +11,9 @@ module.exports = {
         // ones like an unfolded phone, are left out: their browsers float
         // toolbars over the page.
         desk: { raw: "(min-width: 640px) and (pointer: fine)" },
+        // Where the fantasy pages go from phone to desktop to wide layout.
+        wide: "900px",
+        wider: "1500px",
       },
       colors: {
         paper: "var(--color-paper)",
@@ -24,6 +27,8 @@ module.exports = {
         accent: "var(--color-accent)",
         "accent-soft": "var(--color-accent-soft)",
         "accent-ink": "var(--color-accent-ink)",
+        "accent-text": "var(--color-accent-text)",
+        "accent-bright": "var(--color-accent-bright)",
       },
     },
     fontFamily: {

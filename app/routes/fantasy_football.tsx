@@ -3,7 +3,6 @@ import { Outlet, useLoaderData, useLocation, useMatches, useOutletContext } from
 import type { ShouldRevalidateFunction } from "@remix-run/react";
 
 import type { LoaderFunctionArgs } from "@remix-run/node";
-import type { Database } from "../../db_types";
 import { getLeagueStats } from "~/utils/league-stats.server";
 import { getFantasyMemberStatus } from "~/utils/fantasy-auth.server";
 import {
@@ -12,42 +11,40 @@ import {
     FantasyMenu,
     FantasyMenuBar,
 } from "~/components/FantasyFootballUI";
+import { PlayerPopUp, usePlayerPopUpLinks } from "~/components/FantasyParts";
 import { TDS_SPORT_NAMES } from "~/utils/tour_de_sport/scoreboard";
 
-/** Route `handle` a child can export to opt out of the archive hero. */
-export type FantasyShellHandle = { ownHeader?: boolean };
+/**
+ * Route `handle` a child can export to opt out of the archive hero.
+ * `ownHeader` keeps the black menu bar above the page. `pageHeader` renders
+ * nothing: the page starts with <FantasyPageHeader>, which has the menu in it.
+ */
+export type FantasyShellHandle = { ownHeader?: boolean; pageHeader?: boolean };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
     const [leagueStats, memberStatus] = await Promise.all([
         getLeagueStats(),
         getFantasyMemberStatus(request),
     ]);
+    const imageBaseUrl = `${process.env.SUPABASE_URL}/storage/v1/object/public/fantasy-images/`;
     if (leagueStats.error) {
         return json({
             error: leagueStats.error,
             managers: [],
-            allTime: [],
             years: [],
-            seasonCount: 0,
-            activeTeamCount: 0,
-            teamSeasonCount: 0,
-            matchupCount: 0,
             latestChampionFirstName: null,
             isMember: memberStatus.isMember,
+            imageBaseUrl,
         }, { headers: memberStatus.headers })
     }
 
     return json({
         error: null,
         managers: leagueStats.managers,
-        allTime: leagueStats.allTime,
         years: leagueStats.years,
-        seasonCount: leagueStats.seasonCount,
-        activeTeamCount: leagueStats.activeTeamCount,
-        teamSeasonCount: leagueStats.teamSeasonCount,
-        matchupCount: leagueStats.matchupCount,
         latestChampionFirstName: leagueStats.latestChampionFirstName,
         isMember: memberStatus.isMember,
+        imageBaseUrl,
     }, { headers: memberStatus.headers })
 }
 
@@ -61,46 +58,9 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 
     return false;
 }
-type ContextType = { managers: {id: number, name: string}[], allTime: Database["public"]["CompositeTypes"]["all_time_object"][], years: {key: string, value: string}[], latestChampionFirstName: string | null }
+type ContextType = { years: number[], latestChampionFirstName: string | null }
 
 function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | null) {
-    if (pathname.includes("/season/")) {
-        const year = pathname.split("/season/")[1]?.split("/")[0];
-        return {
-            eyebrow: "Season Archive",
-            title: `${year} Season`,
-            subtitle: "Standings, scoring notes, and week-by-week matchup history.",
-            showBack: true,
-        };
-    }
-
-    if (pathname.includes("/manager/")) {
-        return {
-            eyebrow: "Manager File",
-            title: "Manager Ledger",
-            subtitle: "Season history, all-time profile, and rivalry records.",
-            showBack: true,
-        };
-    }
-
-    if (pathname.includes("/head_to_head")) {
-        return {
-            eyebrow: "Head-to-Head",
-            title: "Rivalry Report",
-            subtitle: "All-time comparison plus the complete matchup history.",
-            showBack: true,
-        };
-    }
-
-    if (pathname.includes("/matchups")) {
-        return {
-            eyebrow: "Weekly Scorecard",
-            title: "Matchup Archive",
-            subtitle: "Every game card for the selected week.",
-            showBack: true,
-        };
-    }
-
     if (pathname.includes("/tour_de_sport/admin")) {
         return {
             eyebrow: "Commissioner Console",
@@ -171,15 +131,6 @@ function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | 
         };
     }
 
-    if (pathname.includes("/all_time")) {
-        return {
-            eyebrow: "Established 2011 — All-Time League",
-            title: `${latestChampionFirstName ?? "Zak"}'s League to Lose`,
-            subtitle: "Every season, every matchup, every grudge since 2011.",
-            showBack: false,
-        };
-    }
-
     return {
         eyebrow: "Established 2011 — All-Time League",
         title: `${latestChampionFirstName ?? "Zak"}'s League to Lose`,
@@ -190,42 +141,31 @@ function getFantasyHeroCopy(pathname: string, latestChampionFirstName: string | 
 
 export default function Index() {
     const {
-        managers,
-        allTime,
         years,
-        seasonCount,
-        matchupCount,
         latestChampionFirstName,
         isMember,
     } = useLoaderData<typeof loader>()
     const location = useLocation();
     const matches = useMatches();
+    const openPlayerPopUp = usePlayerPopUpLinks();
     const hero = getFantasyHeroCopy(location.pathname, latestChampionFirstName);
-    const isArchiveRoot = location.pathname === "/fantasy_football" || location.pathname === "/fantasy_football/";
     // The login page and child routes flagged `ownHeader` bring their own headers.
     const childHasOwnHeader = matches.some(
         (match) => (match.handle as FantasyShellHandle | undefined)?.ownHeader === true
+    );
+    const childHasPageHeader = matches.some(
+        (match) => (match.handle as FantasyShellHandle | undefined)?.pageHeader === true
     );
     const shouldUseArchiveShell = !location.pathname.includes("/login") && !childHasOwnHeader;
 
     return (
         <div className="w-full">
-            {shouldUseArchiveShell ? (
+            {childHasPageHeader ? null : shouldUseArchiveShell ? (
                 <>
                     <FantasyHero
-                        eyebrow={
-                            isArchiveRoot
-                                ? `Established 2011 — ${seasonCount} Seasons — ${managers.length} Managers`
-                                : hero.eyebrow
-                        }
+                        eyebrow={hero.eyebrow}
                         title={hero.title}
                         subtitle={hero.subtitle}
-                        metrics={isArchiveRoot ? [
-                            { label: "Seasons", value: seasonCount },
-                            { label: "Managers", value: managers.length },
-                            { label: "Matchups", value: matchupCount },
-                            { label: "Reigning Champ", value: latestChampionFirstName ?? "TBD", highlight: true },
-                        ] : undefined}
                         menu={<FantasyMenu isMember={isMember} />}
                     />
                     {hero.showBack ? (
@@ -239,12 +179,14 @@ export default function Index() {
                     <FantasyMenu isMember={isMember} />
                 </FantasyMenuBar>
             )}
-            <Outlet context={{
-                managers,
-                allTime,
-                years,
-                latestChampionFirstName
-            }} />
+            {/* Season links to players open the pop-up from any page in here. */}
+            <div onClickCapture={openPlayerPopUp}>
+                <Outlet context={{
+                    years,
+                    latestChampionFirstName
+                }} />
+            </div>
+            <PlayerPopUp />
         </div>
 
     );

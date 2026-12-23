@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import satori from "satori";
+import sharp from "sharp";
 import { Resvg } from "@resvg/resvg-js";
 import { fontFiles } from "./fonts.generated.server";
 import { font, SIZE } from "./theme";
@@ -33,6 +34,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 function sniffType(bytes: Buffer): string | null {
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
   if (bytes.subarray(0, 3).toString("ascii") === "GIF") return "image/gif";
   const head = bytes.subarray(0, 256).toString("utf8").trimStart();
   if (head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg"))) return "image/svg+xml";
@@ -45,6 +47,8 @@ async function fetchImage(url: string): Promise<string | null> {
     if (!response.ok) return null;
     const bytes = Buffer.from(await response.arrayBuffer());
     const type = bytes.length <= MAX_IMAGE_BYTES ? sniffType(bytes) : null;
+    // resvg can't draw WebP, which is what player photos are saved as.
+    if (type === "image/webp") return `data:image/png;base64,${(await sharp(bytes).png().toBuffer()).toString("base64")}`;
     return type ? `data:${type};base64,${bytes.toString("base64")}` : null;
   } catch {
     return null;

@@ -174,3 +174,53 @@ export function TicketNotches({ fill, height }: { fill: string; height: number }
     </>
   );
 }
+
+// Saved headshots are 240 wide and about this tall, with the player cut out against nothing.
+const PHOTO_SHAPE = 0.725;
+
+type PhotoProps = { src?: string | null; isLogo?: boolean; style?: CSSProperties };
+
+/** A player's head and shoulders, a defense's logo, or a silhouette. */
+export function PlayerPhoto({ src, isLogo, width, style }: PhotoProps & { width: number }) {
+  const height = Math.round(width * PHOTO_SHAPE);
+  return (
+    <div style={{ display: "flex", justifyContent: "center", flexShrink: 0, width, height, ...style }}>
+      {src ? (
+        <img
+          src={src}
+          width={isLogo ? height : width}
+          height={height}
+          style={{ objectFit: isLogo ? "contain" : "cover", objectPosition: isLogo ? "center" : "top" }}
+        />
+      ) : (
+        <svg width={height} height={height} viewBox="0 0 72 72">
+          <ellipse cx="36" cy="25" rx="12" ry="13" fill="#a1a1aa" />
+          <ellipse cx="36" cy="71" rx="26" ry="29" fill="#a1a1aa" />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+export function PlayerCircle({ src, isLogo, size, style }: PhotoProps & { size: number }) {
+  return (
+    <div
+      style={{
+        boxSizing: "border-box",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: isLogo ? "center" : "flex-end",
+        flexShrink: 0,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        border: `4px solid ${color.ink}`,
+        backgroundColor: color.sumFill,
+        overflow: "hidden",
+        ...style,
+      }}
+    >
+      <PlayerPhoto src={src} isLogo={isLogo} width={Math.round(size * (isLogo ? 0.95 : 1.22))} />
+    </div>
+  );
+}

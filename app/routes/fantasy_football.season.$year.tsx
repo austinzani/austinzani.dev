@@ -1,421 +1,485 @@
-import {useLoaderData, useNavigate, useSearchParams} from "@remix-run/react";
-import {useState} from "react";
-import supabase from "~/utils/supabase";
+import { redirect, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
+import type { ShouldRevalidateFunction } from "@remix-run/react";
+import { Link, isRouteErrorResponse, useLoaderData, useRouteError } from "@remix-run/react";
+import { Fragment, useId, useState } from "react";
 
-import {capitalizeFirstLetter} from "~/utils/helpers";
-
-import type {LoaderFunctionArgs} from "@remix-run/node";
-import type {Database} from "../../db_types";
-
-import {useFootballContext} from "~/routes/fantasy_football";
-
-import {BreadcrumbItem, Breadcrumbs} from "~/components/Breadcrumb";
-import ScrollablePills from "~/components/ScrollablePills";
-import ManagerAvatar from "~/components/ManagerAvatar";
-import {ScoreCardGroup} from "~/components/ScoreCard";
-import {getPreview} from "~/og/index.server";
-import {previewMeta} from "~/og/meta";
-import EmptyState from "~/components/EmptyState";
 import ErrorState from "~/components/ErrorState";
 import {
-    FantasyMain,
-    FantasySectionHeading,
-    FantasyStatCard,
-    HighLowPair,
-    fantasyTableBodyClass,
-    fantasyTableFrozenColWrapClass,
-    fantasyTableHeadHeightClass,
-    fantasyTableHeadRowClass,
-    fantasyTableRowClass,
-    fantasyTableRowHeightClass,
-    fantasyTableShellClass,
-} from "~/components/FantasyFootballUI";
+  Chevron,
+  ExpandableCard,
+  FantasyPageHeader,
+  FantasyPageMain,
+  FantasySection,
+  KeyValueList,
+  ManagerCircle,
+  Note,
+  PlayerRow,
+  SortChips,
+  StatGrid,
+  SummaryFacts,
+  TextLink,
+  cardClass,
+  contentClass,
+  focusClass,
+  labelClass,
+  useFantasyLeague,
+  useOpenCard,
+  useUrlChoice,
+} from "~/components/FantasyParts";
+import { getPreview } from "~/og/index.server";
+import { previewMeta } from "~/og/meta";
+import { gameSlug } from "~/og/names";
+import type { FantasyShellHandle } from "~/routes/fantasy_football";
+import { formatTeamPoints, numberWord } from "~/utils/fantasy/labels";
+import { fantasyPaths } from "~/utils/fantasy/paths";
+import { withoutPopUp } from "~/utils/fantasy/player-pop-up";
+import {
+  formatItems,
+  playoffPicture,
+  playoffsNotice,
+  seasonEyebrow,
+  seasonFacts,
+  seasonSubtitle,
+  sortTeams,
+  summarizeSeason,
+  teamRecord,
+  teamSorts,
+  teamSortValues,
+  teamValue,
+  type SeasonTeam,
+  type WeekResult,
+} from "~/utils/fantasy/season-page";
+import { benchText, scoringChanges, scoringSections, startersText } from "~/utils/fantasy/season-rules";
+import supabase from "~/utils/supabase";
 
-type SeasonWeek = {
-    week: number;
-    isPlayoffs: boolean;
-    matchups: Database["public"]["CompositeTypes"]["game_details"][];
-};
+export const handle: FantasyShellHandle = { pageHeader: true };
 
-export const loader = async (args: LoaderFunctionArgs) => {
-    const [data, preview] = await Promise.all([loadSeason(args), seasonPreview(args)]);
-    return {...data, preview};
-};
-
-/** Season card, or the week / single-game card when the URL points at one. */
-const seasonPreview = ({params, request}: LoaderFunctionArgs) => {
-    const search = new URL(request.url).searchParams;
-    const year = params.year;
-    const week = search.get("view") === "week-by-week" ? search.get("week") : null;
-    const game = search.get("game");
-    if (week && game) return getPreview(request, "matchup", {year, week, game});
-    if (week) return getPreview(request, "week", {year, week});
-    return getPreview(request, "season", {year});
-};
-
-export const meta = previewMeta();
-
-const loadSeason = async ({params}: LoaderFunctionArgs) => {
-    const season = params.year;
-    if (season) {
-        const seasonInt = parseInt(season);
-        if (!seasonInt) {
-            return {
-                error: "Invalid season",
-                season: null,
-                year: seasonInt
-            }
-        }
-
-        const [standingsResult, seasonMetaResult] = await Promise.all([
-            supabase.rpc('season_details', {season_year: seasonInt}),
-            supabase.from('season').select().eq('year', seasonInt).maybeSingle(),
-        ]);
-
-        const {data: seasonResponse, error: seasonError} = standingsResult;
-        const {data: seasonMeta, error: seasonMetaError} = seasonMetaResult;
-
-        // Sort by total wins descending and use most points for as tie breaker
-        seasonResponse?.sort((a, b) => {
-            if ((b.total_wins ?? 0) !== (a.total_wins ?? 0)) {
-                return (b.total_wins ?? 0) - (a.total_wins ?? 0);
-            }
-            return (b.total_points_for ?? 0) - (a.total_points_for ?? 0);
-        })
-
-        if (seasonError || seasonMetaError) {
-            return {
-                error: seasonError ?? seasonMetaError,
-                season: null,
-                year: seasonInt,
-                weeks: []
-            }
-        }
-
-        const totalWeeks = seasonMeta?.total_weeks ?? 0;
-        const matchupResults = await Promise.all(
-            Array.from({length: totalWeeks}, (_, index) => {
-                const selectedWeek = index + 1;
-                return supabase.rpc('week_matchups', {
-                    selected_week: selectedWeek,
-                    season_year: seasonInt,
-                });
-            })
-        );
-
-        const firstMatchupError = matchupResults.find((result) => result.error)?.error;
-        if (firstMatchupError) {
-            return {
-                error: firstMatchupError,
-                season: null,
-                year: seasonInt,
-                weeks: []
-            }
-        }
-
-        return {
-            error: null,
-            season: seasonResponse,
-            year: seasonInt,
-            weeks: matchupResults.map((result, index) => ({
-                week: index + 1,
-                isPlayoffs: index + 1 > (seasonMeta?.regular_season_weeks ?? 13),
-                matchups: result.data ?? [],
-            })),
-        }
-    } else {
-        // TODO: Route them back to the all time page
-    }
+/** Where a week or a single game was before it had its own page. Shared links still use it. */
+async function oldWeekAddress(year: number, search: URLSearchParams) {
+  if (search.get("view") !== "week-by-week") return null;
+  const week = Number(search.get("week")) || undefined;
+  const slug = search.get("game");
+  const managers = week && slug ? (await supabase.from("manager").select("id, name")).data : null;
+  const manager = managers?.find(({ name }) => gameSlug(name) === slug);
+  return week && manager ? fantasyPaths.matchup(year, week, manager.id) : fantasyPaths.games(year, { week });
 }
 
-const SeasonSummary = ({
-    season
-}: {
-    season: Database["public"]["CompositeTypes"]["season_details_object"][]
-}) => {
-    if (!season.length) {
-        return (
-            <div className="mb-4 w-full border-2 border-dashed border-line bg-paper-muted p-4">
-                <h2 className="font-display text-4xl italic">Season Summary</h2>
-                <p className="mt-2 text-ink-muted">No season data is available.</p>
-            </div>
-        );
-    }
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
+  const yearText = params.year ?? "";
+  if (!/^\d{4}$/.test(yearText)) throw new Response("No such season", { status: 404 });
+  const year = Number(yearText);
+  const movedTo = await oldWeekAddress(year, new URL(request.url).searchParams);
+  if (movedTo) return redirect(movedTo);
 
-    // Find champion (player with championship = 1)
-    const champion = season.find(player => player.championships === 1);
-    
-    // Find highest scoring player
-    const highestScorer = season.reduce((prev, current) => 
-        prev.total_points_for > current.total_points_for ? prev : current
-    );
+  const [preview, seasons, details, teamSeasons, games, topPlayers, scoring] = await Promise.all([
+    getPreview(request, "season", { year }),
+    supabase.from("season").select().order("year"),
+    supabase.rpc("season_details", { season_year: year }),
+    supabase.from("team_season").select().eq("year", year),
+    supabase
+      .from("manager_game")
+      .select("week, manager_id, opponent_id, points_for, points_against, won, tied, is_regular_season, is_playoff_game, is_bye_week")
+      .eq("year", year),
+    supabase.rpc("team_top_players", { season_year: year }),
+    supabase.from("season_scoring").select("year, stat, points").in("year", [year - 1, year]),
+  ]);
+  const row = seasons.data?.find((season) => season.year === year);
+  if (seasons.data && !row) throw new Response("No such season", { status: 404 });
 
-    return (
-        <div className="mb-7 w-full">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <FantasyStatCard
-                    label="Champion"
-                    value={capitalizeFirstLetter(champion?.manager_name ?? "Unknown")}
-                />
-                <FantasyStatCard
-                    label="Top Scorer"
-                    value={capitalizeFirstLetter(highestScorer.manager_name ?? "Unknown")}
-                    subtitle={`${highestScorer.total_points_for.toFixed(2)} points`}
-                />
-                <FantasyStatCard
-                    label="League Avg PF"
-                    value={(season.reduce((sum, player) => sum + player.total_points_for, 0) / season.length).toFixed(2)}
-                />
-            </div>
-        </div>
-    );
+  const teamIds = (teamSeasons.data ?? []).flatMap((team) => (team.team_id === null ? [] : [team.team_id]));
+  const unknownStarts = await supabase
+    .from("lineup_entry")
+    .select("team_id")
+    .in("team_id", teamIds)
+    .eq("is_starter", true)
+    .eq("certainty", "unknown");
+
+  const error = [seasons, details, teamSeasons, games, topPlayers, scoring, unknownStarts].find(
+    (result) => result.error
+  )?.error;
+  if (error) console.error(`Season ${year} could not be loaded:`, error.message);
+  if (error || !row) return { preview, year, data: null };
+
+  const season = { ...row, total_weeks: row.total_weeks ?? row.regular_season_weeks + 3 };
+  const rules = scoring.data ?? [];
+  const slots = season.roster_slots;
+  const teamByManager = new Map((teamSeasons.data ?? []).map((team) => [team.manager_id, team.team_id]));
+  return {
+    preview,
+    year,
+    data: {
+      season,
+      summary: summarizeSeason(season, details.data ?? [], teamSeasons.data ?? [], games.data ?? []),
+      previousYear: seasons.data?.some((other) => other.year === year - 1) ? year - 1 : null,
+      nextYear: seasons.data?.some((other) => other.year === year + 1) ? year + 1 : null,
+      topPlayers: topPlayers.data ?? [],
+      unknownStarts: Object.fromEntries(
+        [...teamByManager].map(([managerId, teamId]) => [
+          managerId,
+          (unknownStarts.data ?? []).filter((start) => start.team_id === teamId).length,
+        ])
+      ) as Record<number, number>,
+      scoring: scoringSections(rules.filter((rule) => rule.year === year), !slots || slots.includes("K")),
+      changes: scoringChanges(
+        year,
+        rules.filter((rule) => rule.year === year),
+        year - 1,
+        rules.filter((rule) => rule.year === year - 1)
+      ),
+    },
+  };
 };
 
-const SeasonTable = ({season}: { season: Database["public"]["CompositeTypes"]["season_details_object"][] }) => {
-    const navigate = useNavigate();
-    const {managers} = useFootballContext();
+const seasonMeta = previewMeta();
+export const meta: MetaFunction<typeof loader> = (args) =>
+  args.data ? seasonMeta(args) : [{ title: "Season not found" }];
 
-    return (
-        <div className="flex items-start">
-            <table className={fantasyTableFrozenColWrapClass}>
-                <thead>
-                    <tr className={fantasyTableHeadRowClass}>
-                        <th className={`px-4 whitespace-nowrap cursor-default font-medium text-left ${fantasyTableHeadHeightClass}`}>Manager</th>
-                    </tr>
-                </thead>
-                <tbody className={fantasyTableBodyClass}>
-                    {season?.map((manager) => {
-                        const managerId = managers.find((m) => m.name.toLowerCase() === manager.manager_name.toLowerCase())?.id;
-                        return (
-                            <tr
-                                key={manager.manager_name}
-                                onClick={() => navigate(`/fantasy_football/manager/${managerId}`)}
-                                className={fantasyTableRowClass}
-                            >
-                                <td className={`px-4 cursor-pointer whitespace-nowrap font-light text-left ${fantasyTableRowHeightClass}`}>
-                                    <div className="flex items-center gap-3">
-                                        <ManagerAvatar id={managerId} name={manager.manager_name} className="h-9 w-9 text-xs" />
-                                        <div>
-                                            <div className="font-semibold">{capitalizeFirstLetter(manager.manager_name)}</div>
-                                            <div className="text-accent text-sm">
-                                                {manager.championships ? "Champion" : "\u00A0"}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
-            <div className={`${fantasyTableShellClass} min-w-0 flex-1 pr-4 md:pr-0`}>
-                <table className="w-full">
-                    <thead>
-                        <tr className={fantasyTableHeadRowClass}>
-                            <th className={`px-5 whitespace-nowrap cursor-default font-medium text-right ${fantasyTableHeadHeightClass}`}>Record</th>
-                            <th className={`px-5 whitespace-nowrap cursor-default font-medium text-right ${fantasyTableHeadHeightClass}`}>Points</th>
-                            <th className={`px-4 hidden lg:table-cell whitespace-nowrap cursor-default font-medium text-right ${fantasyTableHeadHeightClass}`}>High/Low Points</th>
-                        </tr>
-                    </thead>
-                    <tbody className={fantasyTableBodyClass}>
-                        {season?.map((manager) => {
-                            const managerId = managers.find((m) => m.name.toLowerCase() === manager.manager_name.toLowerCase())?.id;
-                            return (
-                                <tr
-                                    key={manager.manager_name}
-                                    onClick={() => navigate(`/fantasy_football/manager/${managerId}`)}
-                                    className={fantasyTableRowClass}
-                                >
-                                    <td className={`px-5 cursor-pointer tabular-nums whitespace-nowrap text-right ${fantasyTableRowHeightClass}`}>
-                                        <div className="font-medium">
-                                            {manager.total_wins}-{manager.total_games - manager.total_wins}
-                                        </div>
-                                        {manager.playoff_wins > 0 || manager.playoff_games > 0 ? (
-                                            <div className="text-ink-muted text-sm">
-                                                Playoffs: {manager.playoff_wins}-{manager.playoff_games - manager.playoff_wins}
-                                            </div>
-                                        ) : (
-                                            <div className="text-sm">{"\u00A0"}</div>
-                                        )}
-                                    </td>
-                                    <td className={`px-5 cursor-pointer whitespace-nowrap text-right ${fantasyTableRowHeightClass}`}>
-                                        <div className="font-medium">
-                                            PF: {manager.total_points_for.toFixed(2)}
-                                        </div>
-                                        <div className="text-ink-muted text-sm">
-                                            PA: {manager.total_points_against.toFixed(2)}
-                                        </div>
-                                    </td>
-                                    <td className={`px-4 cursor-pointer hidden lg:table-cell whitespace-nowrap text-right ${fantasyTableRowHeightClass}`}>
-                                        <HighLowPair
-                                            high={manager.high_point_weeks}
-                                            low={manager.low_point_weeks}
-                                        />
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
+// Sorting only changes the order of what's shown.
+export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
+  const withoutSort = (url: URL) => {
+    const params = new URLSearchParams(withoutPopUp(url.search));
+    params.delete("sort");
+    return `${url.pathname}?${params}`;
+  };
+  return currentUrl.search !== nextUrl.search && withoutSort(currentUrl) === withoutSort(nextUrl)
+    ? false
+    : defaultShouldRevalidate;
 };
 
-const WeekByWeekSection = ({
-    weeks,
-    selectedWeek,
-    onSelectWeek,
-}: {
-    weeks: SeasonWeek[];
-    selectedWeek: number;
-    onSelectWeek: (week: number) => void;
-}) => {
-    const [searchParams] = useSearchParams();
-    const highlightGame = searchParams.get("game");
-    const activeWeek = weeks.find((week) => week.week === selectedWeek) ?? weeks[0];
-    const winnersBracket = activeWeek?.matchups.filter(
-        (matchup) => matchup.is_winners_bracket && matchup.is_playoffs && !matchup.is_bye_week
-    ) ?? [];
-    const losersBracket = activeWeek?.matchups.filter(
-        (matchup) => (!matchup.is_winners_bracket || !matchup.is_playoffs) && !matchup.is_bye_week
-    ) ?? [];
+type SeasonData = NonNullable<ReturnType<typeof useLoaderData<typeof loader>>["data"]>;
 
-    return (
+function YearLinks({ year, previousYear, nextYear }: { year: number; previousYear: number | null; nextYear: number | null }) {
+  const linkClass = `flex min-h-[48px] min-w-[80px] items-center text-ink no-underline hover:text-accent-text ${focusClass}`;
+  return (
+    <nav aria-label="Other seasons" className="border-b-[1.5px] border-line bg-paper-muted">
+      <div className={`${contentClass} flex items-center justify-between font-mono text-[14.5px] font-semibold`}>
+        {previousYear ? (
+          <Link to={fantasyPaths.season(previousYear)} prefetch="intent" className={linkClass}>
+            <span aria-hidden="true">←&nbsp;</span>
+            <span className="sr-only">Previous season, </span>
+            {previousYear}
+          </Link>
+        ) : (
+          <span className="min-w-[80px]" />
+        )}
+        <span>{year} season</span>
+        {nextYear ? (
+          <Link to={fantasyPaths.season(nextYear)} prefetch="intent" className={`${linkClass} justify-end`}>
+            <span className="sr-only">Next season, </span>
+            {nextYear}
+            <span aria-hidden="true">&nbsp;→</span>
+          </Link>
+        ) : (
+          <span className="min-w-[80px]" />
+        )}
+      </div>
+    </nav>
+  );
+}
+
+const tileClass = `${cardClass} flex min-h-[56px] w-full items-center justify-between gap-2 px-3.5 py-1.5 text-left text-[15px] font-semibold leading-tight no-underline hover:text-accent-text ${focusClass}`;
+
+function LinkTile({ to, children }: { to: string; children: string }) {
+  return (
+    <Link to={to} className={tileClass}>
+      {children}
+      <span aria-hidden="true">→</span>
+    </Link>
+  );
+}
+
+function SeasonLinks({ season, summary }: Pick<SeasonData, "season" | "summary">) {
+  const names = useFantasyLeague();
+  const [isNoticeOpen, setIsNoticeOpen] = useState(false);
+  const noticeId = useId();
+  const hasPlayoffs = summary.stage === "playoffs" || summary.stage === "complete";
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2 wide:grid-cols-4 [@media(min-width:1720px)]:!grid-cols-1">
+        <LinkTile to={fantasyPaths.games(season.year)}>Weekly games</LinkTile>
+        {hasPlayoffs ? (
+          <LinkTile to={fantasyPaths.games(season.year, { view: "playoffs" })}>Playoffs</LinkTile>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={isNoticeOpen}
+            aria-controls={noticeId}
+            onClick={() => setIsNoticeOpen((isOpen) => !isOpen)}
+            className={tileClass}
+          >
+            Playoffs
+            <Chevron isOpen={isNoticeOpen} />
+          </button>
+        )}
+        <LinkTile to={fantasyPaths.draft(season.year)}>Draft</LinkTile>
+        <LinkTile to={fantasyPaths.moves(season.year)}>Trades and waivers</LinkTile>
+      </div>
+      {hasPlayoffs ? null : (
+        <div id={noticeId} role="status">
+          {isNoticeOpen ? (
+            <Note>
+              <strong>The playoffs haven't started.</strong> {playoffsNotice(season, summary, names)}
+            </Note>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+}
+
+const resultNames = { W: "win", L: "loss", T: "tie" };
+
+function WeekResults({ results, weeks }: { results: WeekResult[]; weeks: number }) {
+  if (!results.length) return null;
+  const last = results[results.length - 1].week;
+  return (
+    <div className="flex flex-col gap-[3px]">
+      <h3 className={labelClass}>{last > 1 ? `Weeks 1-${last}` : "Week 1"}</h3>
+      <ol className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}>
+        {results.map(({ week, result }) => (
+          <li
+            key={week}
+            style={{ gridColumn: week }}
+            className={`flex h-6 items-center justify-center border border-line font-mono text-[11px] font-semibold ${
+              result === "W" ? "bg-ink text-paper" : "bg-surface text-ink"
+            }`}
+          >
+            <span aria-hidden="true">{result}</span>
+            <span className="sr-only">
+              Week {week}, {resultNames[result]}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function TeamDetails({ team, data }: { team: SeasonTeam; data: SeasonData }) {
+  const { year, regular_season_weeks: weeks } = data.season;
+  const players = data.topPlayers.filter((player) => player.team_manager_id === team.managerId);
+  const unknown = data.unknownStarts[team.managerId] ?? 0;
+  return (
+    <>
+      {data.summary.lastWeek ? (
+        <StatGrid
+          stats={[
+            { label: "Record", value: teamRecord(team), phoneOnly: true },
+            { label: "Points for", value: formatTeamPoints(team.pointsFor, year), phoneOnly: true },
+            { label: "Against", value: formatTeamPoints(team.pointsAgainst, year), phoneOnly: true },
+            { label: "High weeks", value: team.highWeeks, phoneOnly: true },
+            { label: "Low weeks", value: team.lowWeeks, phoneOnly: true },
+            { label: "Pickups", value: team.pickups ?? "-", phoneOnly: true },
+          ]}
+        />
+      ) : null}
+      <WeekResults results={team.results} weeks={weeks} />
+      {players.length ? (
         <div>
-            <div className="mb-4 flex gap-2 overflow-x-auto border-b border-dashed border-line-muted pb-3">
-                {weeks.map((week) => (
-                    <button
-                        key={week.week}
-                        type="button"
-                        onClick={() => onSelectWeek(week.week)}
-                        className={`flex-shrink-0 rounded-full border-[1.5px] px-3.5 py-2 font-mono text-xs font-semibold uppercase transition ${
-                            week.week === activeWeek?.week
-                                ? "border-black bg-black text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-black"
-                                : "border-line-muted bg-paper-muted text-ink-muted hover:border-accent hover:text-ink dark:bg-zinc-900 dark:text-zinc-300"
-                        }`}
-                    >
-                        Week {week.week}
-                    </button>
-                ))}
-            </div>
-
-            {!activeWeek ? (
-                <EmptyState title="No weeks" message="No matchup weeks are available for this season." />
-            ) : activeWeek.matchups.length === 0 ? (
-                <EmptyState title="No matchups" message="No games are available for this week." />
-            ) : activeWeek.isPlayoffs ? (
-                <div className="space-y-6">
-                    <div>
-                        <FantasySectionHeading>Winners Bracket</FantasySectionHeading>
-                        <ScoreCardGroup matchups={winnersBracket} highlightGame={highlightGame} />
-                    </div>
-                    <div>
-                        <FantasySectionHeading>Consolation Matches</FantasySectionHeading>
-                        <ScoreCardGroup matchups={losersBracket} highlightGame={highlightGame} />
-                    </div>
-                </div>
-            ) : (
-                <ScoreCardGroup matchups={activeWeek.matchups} highlightGame={highlightGame} />
-            )}
+          <h3 className={labelClass}>Top players, points as a starter</h3>
+          {players.map((player) => (
+            <PlayerRow
+              key={player.player_id}
+              to={fantasyPaths.player(player.player_id, year)}
+              player={{
+                name: player.player_name,
+                position: player.position,
+                headshotPath: player.headshot_path,
+                nflTeam: player.nfl_team,
+              }}
+              points={player.start_points}
+              finish={player.finish}
+            />
+          ))}
+          {unknown ? (
+            <p className="pt-2 text-[13px] leading-[1.4] text-ink-muted">
+              We don't know who filled {numberWord(unknown)} of this team's starting spots, so those points aren't
+              counted for anyone.
+            </p>
+          ) : null}
         </div>
-    );
-};
+      ) : null}
+      <div className="flex flex-wrap gap-x-[22px]">
+        <TextLink to={fantasyPaths.draft(year, { managerId: team.managerId })}>Draft</TextLink>
+        <TextLink to={fantasyPaths.manager(team.managerId)}>Manager</TextLink>
+        <TextLink to={fantasyPaths.moves(year)}>Moves</TextLink>
+      </div>
+    </>
+  );
+}
 
-export default function Year() {
-    const {error, season, year, weeks} = useLoaderData<typeof loader>();
-    const {years} = useFootballContext();
-    const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
-    const [selectedYear, setSelectedYear] = useState(`${year}`);
-    const seasonYears = years.filter((yearItem) => yearItem.key !== "all_time");
-    const selectedTab = searchParams.get("view") === "week-by-week" ? "week-by-week" : "overview";
-    const selectedWeekParam = Number(searchParams.get("week"));
-    const selectedWeek = selectedWeekParam > 0 ? selectedWeekParam : 1;
+function Standings({ data }: { data: SeasonData }) {
+  const { season, summary } = data;
+  const { fullName } = useFantasyLeague();
+  const [sort, setSort] = useUrlChoice("sort", teamSortValues);
+  const hasScores = summary.lastWeek > 0;
+  const teams = sortTeams(summary.teams, hasScores ? sort : "record");
+  const picture = playoffPicture(season, summary);
+  const openCard = useOpenCard(hasScores ? season.champ ?? teams[0]?.managerId : null);
 
-    const handleYearChange = (yearKey: string) => {
-        setSelectedYear(yearKey);
-        navigate(`/fantasy_football/season/${yearKey}`);
-    };
-
-    const handleTabChange = (tab: "overview" | "week-by-week") => {
-        const nextParams = new URLSearchParams(searchParams);
-        if (tab === "overview") {
-            nextParams.delete("view");
-            nextParams.delete("week");
-            nextParams.delete("game");
-        } else {
-            nextParams.set("view", "week-by-week");
-            nextParams.set("week", `${selectedWeek}`);
-        }
-        setSearchParams(nextParams);
-    };
-
-    const handleWeekChange = (week: number) => {
-        const nextParams = new URLSearchParams(searchParams);
-        nextParams.set("view", "week-by-week");
-        nextParams.set("week", `${week}`);
-        nextParams.delete("game");
-        setSearchParams(nextParams);
-    };
-
+  if (!teams.length) {
     return (
-        <div className={'flex justify-center w-full'}>
-            <FantasyMain>
-                <Breadcrumbs className="mb-3">
-                    <BreadcrumbItem href={"/fantasy_football"}>League History</BreadcrumbItem>
-                </Breadcrumbs>
-                <ScrollablePills 
-                    items={seasonYears}
-                    selectedKey={selectedYear}
-                    onSelectionChange={handleYearChange}
-                />
-
-                <div className="mb-[26px] inline-flex rounded-full bg-zinc-200 p-1 dark:bg-zinc-900">
-                    <button
-                        type="button"
-                        onClick={() => handleTabChange("overview")}
-                        className={`rounded-full px-[18px] py-2.5 font-mono text-[11.5px] font-semibold uppercase tracking-[0.05em] ${
-                            selectedTab === "overview"
-                                ? "bg-black text-white dark:bg-zinc-50 dark:text-black"
-                                : "text-ink dark:text-zinc-100"
-                        }`}
-                    >
-                        Overview
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleTabChange("week-by-week")}
-                        className={`rounded-full px-[18px] py-2.5 font-mono text-[11.5px] font-semibold uppercase tracking-[0.05em] ${
-                            selectedTab === "week-by-week"
-                                ? "bg-black text-white dark:bg-zinc-50 dark:text-black"
-                                : "text-ink dark:text-zinc-100"
-                        }`}
-                    >
-                        Week-by-Week
-                    </button>
-                </div>
-
-                {(error || !season) ? (
-                    <ErrorState message={typeof error === "string" ? error : "No season data found."} />
-                ) : season.length === 0 ? (
-                    <EmptyState title="No season data" message="This season does not have standings data yet." />
-                ) : selectedTab === "week-by-week" ? (
-                    <WeekByWeekSection
-                        weeks={weeks}
-                        selectedWeek={selectedWeek}
-                        onSelectWeek={handleWeekChange}
-                    />
-                ) : (
-                    <>
-                        <div>
-                            <FantasySectionHeading>Overview</FantasySectionHeading>
-                            <SeasonSummary season={season} />
-                        </div>
-                        <SeasonTable season={season}/>
-                    </>
-                )}
-            </FantasyMain>
-        </div>
+      <FantasySection title="Teams">
+        <Note>No teams have joined this season yet.</Note>
+      </FantasySection>
     );
+  }
+  return (
+    <FantasySection title={hasScores ? "Standings" : "Teams"}>
+      {hasScores ? (
+        <SortChips label="Sort teams by" options={teamSorts} value={sort} onChange={setSort} />
+      ) : null}
+      <div className="flex flex-col gap-2">
+        {teams.map((team, index) => (
+          <Fragment key={team.managerId}>
+            <ExpandableCard
+              {...openCard(team.managerId)}
+              rank={hasScores ? index + 1 : undefined}
+              media={
+                <ManagerCircle
+                  manager={{ id: team.managerId, name: team.managerName, logoPath: team.logoPath }}
+                  scope="season"
+                />
+              }
+              title={fullName(team.managerId)}
+              subtitle={team.teamName}
+              highlight={
+                picture?.lastSpotManagerId === team.managerId ? "Last playoff spot, on points" : team.outcome
+              }
+              stats={
+                hasScores
+                  ? [
+                      { label: "Points for", value: formatTeamPoints(team.pointsFor, season.year) },
+                      { label: "Against", value: formatTeamPoints(team.pointsAgainst, season.year) },
+                      { label: "High", value: team.highWeeks },
+                      { label: "Low", value: team.lowWeeks },
+                      { label: "Pickups", value: team.pickups ?? "-" },
+                    ]
+                  : undefined
+              }
+              value={hasScores ? teamValue(team, sort, season.year) : undefined}
+            >
+              <TeamDetails team={team} data={data} />
+            </ExpandableCard>
+            {picture && sort === "record" && index + 1 === picture.spotsByRecord ? (
+              <p className={`${labelClass} border-b-2 border-accent py-1 !text-accent-text`}>
+                Top {picture.spotsByRecord} make the playoffs, plus the top scorer below
+              </p>
+            ) : null}
+          </Fragment>
+        ))}
+      </div>
+    </FantasySection>
+  );
+}
+
+function Rules({ season, summary, scoring, changes }: SeasonData) {
+  const openCard = useOpenCard();
+  const slots = season.roster_slots;
+  return (
+    <FantasySection title={`How ${season.year} ${summary.stage === "complete" ? "worked" : "works"}`}>
+      {changes ? <Note>{changes}</Note> : null}
+      <ExpandableCard compact title="Format and lineup" {...openCard("format")}>
+        <KeyValueList
+          items={[
+            ...formatItems(season, summary.teams.length),
+            ...(slots?.length
+              ? [
+                  { label: "Starters", value: startersText(slots) },
+                  { label: "Bench", value: benchText(slots) },
+                ]
+              : []),
+          ]}
+        />
+      </ExpandableCard>
+      {scoring.length ? (
+        <ExpandableCard compact title="Scoring" {...openCard("scoring")}>
+          {scoring.map((section) => (
+            <div key={section.title}>
+              <h3 className={labelClass}>{section.title}</h3>
+              <KeyValueList items={section.items} />
+            </div>
+          ))}
+        </ExpandableCard>
+      ) : null}
+      <ExpandableCard compact title="Waivers and trades" {...openCard("waivers")}>
+        <KeyValueList
+          items={[
+            { label: "Waiver budget", value: season.waiver_budget ? `$${season.waiver_budget}` : "None, by waiver order" },
+            { label: "Trade deadline", value: season.trade_deadline_week ? `Week ${season.trade_deadline_week}` : "None" },
+          ]}
+        />
+      </ExpandableCard>
+    </FantasySection>
+  );
+}
+
+function SeasonOverview({ data }: { data: SeasonData }) {
+  const names = useFantasyLeague();
+  const facts = seasonFacts(data.season, data.summary, names);
+  return (
+    <div className="flex flex-col gap-[30px] wide:gap-8 [@media(min-width:1720px)]:grid [@media(min-width:1720px)]:grid-cols-[350px_minmax(0,1.6fr)_minmax(0,1fr)] [@media(min-width:1720px)]:items-start [@media(min-width:1720px)]:gap-11">
+      <div className="flex min-w-0 flex-col gap-3.5">
+        {facts ? <SummaryFacts facts={facts} stackOnWide /> : null}
+        <SeasonLinks season={data.season} summary={data.summary} />
+      </div>
+      <div className="flex flex-col gap-[30px] [@media(min-width:1181px)]:grid [@media(min-width:1181px)]:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)] [@media(min-width:1181px)]:items-start [@media(min-width:1181px)]:gap-9 [@media(min-width:1720px)]:contents">
+        <Standings data={data} />
+        <Rules {...data} />
+      </div>
+    </div>
+  );
+}
+
+export default function SeasonPage() {
+  const { year, data } = useLoaderData<typeof loader>();
+  const names = useFantasyLeague();
+
+  if (!data || names.hasError) {
+    return (
+      <>
+        <FantasyPageHeader section="seasons" eyebrow="Season" title={year} />
+        <FantasyPageMain>
+          <ErrorState message="This season could not be loaded." />
+        </FantasyPageMain>
+      </>
+    );
+  }
+
+  const { season, summary } = data;
+  return (
+    <>
+      <FantasyPageHeader
+        section="seasons"
+        eyebrow={seasonEyebrow(season, summary)}
+        title={year}
+        subtitle={seasonSubtitle(season, summary, names)}
+      />
+      <YearLinks year={year} previousYear={data.previousYear} nextYear={data.nextYear} />
+      <FantasyPageMain>
+        <SeasonOverview key={year} data={data} />
+      </FantasyPageMain>
+    </>
+  );
+}
+
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const { latestSeason } = useFantasyLeague();
+  const isMissing = isRouteErrorResponse(error) && error.status === 404;
+  return (
+    <>
+      <FantasyPageHeader section="seasons" eyebrow="Season" title={isMissing ? "No such season" : "Season"} />
+      <FantasyPageMain>
+        <ErrorState
+          title={isMissing ? "Season not found" : undefined}
+          message={isMissing ? "The league has no season for that year." : "This season could not be loaded."}
+        />
+        {latestSeason ? (
+          <TextLink to={fantasyPaths.season(latestSeason)}>Open the {latestSeason} season</TextLink>
+        ) : null}
+      </FantasyPageMain>
+    </>
+  );
 }

@@ -1,17 +1,10 @@
 import { redirect, type LoaderFunctionArgs } from "@remix-run/node";
+import { fantasyPaths } from "~/utils/fantasy/paths";
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const url = new URL(request.url);
-  const year = url.searchParams.get("year");
-  const week = url.searchParams.get("week") ?? "1";
-
-  if (!year) {
-    return redirect("/fantasy_football");
-  }
-
-  return redirect(`/fantasy_football/season/${year}?view=week-by-week&week=${week}`);
+/** The games page used to be here. Old links still point at it. */
+export const loader = ({ request }: LoaderFunctionArgs) => {
+  const search = new URL(request.url).searchParams;
+  const year = Number(search.get("year"));
+  const week = Number(search.get("week")) || undefined;
+  return redirect(year ? fantasyPaths.games(year, { week }) : fantasyPaths.league());
 };
-
-export default function WeekMatchupsRedirect() {
-  return null;
-}

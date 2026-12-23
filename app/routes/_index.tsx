@@ -23,13 +23,10 @@ export const loader = async () => {
       .maybeSingle(),
   ]);
 
-  // years[0] is the "All Time" option; the rest are newest first.
-  const latestSeason = leagueStats.years[1]?.value ?? null;
-
   return {
     seasonCount: leagueStats.seasonCount,
     champion: leagueStats.latestChampionFirstName,
-    championYear: latestSeason,
+    championYear: leagueStats.latestChampionYear,
     albumOfTheYear: albumResponse.error ? null : albumResponse.data,
   };
 };
