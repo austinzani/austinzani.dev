@@ -28,7 +28,7 @@ export type Stint = {
 export type CareerSeason = {
   year: number;
   rostersKnown: boolean;
-  /** False when the player had no NFL games in the league's weeks. */
+  /** False when no stats are saved for the player in the league's weeks. They may still have played. */
   hasPlayed: boolean;
   points: number;
   finish: number | null;
@@ -159,7 +159,7 @@ export function playerFacts(seasons: readonly CareerSeason[], position: string, 
   const best = played.reduce<CareerSeason | null>((top, season) => (!top || season.points > top.points ? season : top), null);
   // Before 2018 a start can be missing from the records.
   const noStarts = seasons.length && seasons.every((season) => season.rostersKnown) ? "Never started" : "No known starts";
-  const noGames = { value: "None", detail: "No games in league weeks" };
+  const noStats = { value: "None", detail: "No stats in league weeks" };
   const bestOwner = !best
     ? null
     : best.stints.length === 1
@@ -178,7 +178,7 @@ export function playerFacts(seasons: readonly CareerSeason[], position: string, 
       label: "Best finish",
       highlight: true,
       ...(bestFinish === null
-        ? noGames
+        ? noStats
         : {
             value: finishLabel(position, bestFinish),
             detail: played
@@ -190,7 +190,7 @@ export function playerFacts(seasons: readonly CareerSeason[], position: string, 
     },
     {
       label: "Best season",
-      ...(best ? { value: formatPoints(best.points), detail: `${bestOwner}, ${best.year}` } : noGames),
+      ...(best ? { value: formatPoints(best.points), detail: `${bestOwner}, ${best.year}` } : noStats),
     },
     {
       label: "Best game",

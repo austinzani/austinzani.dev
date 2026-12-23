@@ -112,7 +112,7 @@ describe("career totals", () => {
   it("reads properly for a player nobody ever started", () => {
     const facts = playerFacts(careerSeasons([row({ finish: null, season_games: null })]), "QB", null, name);
     expect(facts.map(({ value, detail }) => [value, detail])).toEqual([
-      ["0.0", "Never started"], ["None", "No games in league weeks"], ["None", "No games in league weeks"], ["None", "Never started"],
+      ["0.0", "Never started"], ["None", "No stats in league weeks"], ["None", "No stats in league weeks"], ["None", "Never started"],
     ]);
   });
 

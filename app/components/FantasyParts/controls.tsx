@@ -11,6 +11,22 @@ type ChoiceProps<T extends string> = {
   onChange: (value: T) => void;
 };
 
+/** For a row that scrolls sideways: a link can arrive with a choice that starts out of view. */
+export function useScrollToChosen(value: string) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !chosen) return;
+    const rowBox = row.getBoundingClientRect();
+    const chosenBox = chosen.getBoundingClientRect();
+    if (chosenBox.left < rowBox.left || chosenBox.right > rowBox.right) {
+      row.scrollLeft += chosenBox.left - rowBox.left - 18;
+    }
+  }, [value]);
+  return rowRef;
+}
+
 /** Pills in one row that scrolls sideways on a phone. Place it straight in the page, not in a card. */
 export function SortChips<T extends string>({
   label,
@@ -18,19 +34,7 @@ export function SortChips<T extends string>({
   value,
   onChange,
 }: ChoiceProps<T> & { options: readonly Option<T>[] }) {
-  const rowRef = useRef<HTMLDivElement>(null);
-
-  // A link can arrive with a chip chosen that starts out of view.
-  useEffect(() => {
-    const row = rowRef.current;
-    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!row || !chip) return;
-    const rowBox = row.getBoundingClientRect();
-    const chipBox = chip.getBoundingClientRect();
-    if (chipBox.left < rowBox.left || chipBox.right > rowBox.right) {
-      row.scrollLeft += chipBox.left - rowBox.left - 18;
-    }
-  }, [value]);
+  const rowRef = useScrollToChosen(value);
 
   return (
     <div

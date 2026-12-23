@@ -13,7 +13,7 @@ export type BoxPlayer = {
   headshotPath: string | null;
   nflTeam: string | null;
   points: number;
-  /** Null when the player had no games that season. */
+  /** Null when the player has no stats that season. */
   seasonPoints: number | null;
   finish: number | null;
   /** "14 car, 43 yd; 5 rec, 33 yd, 1 TD" */

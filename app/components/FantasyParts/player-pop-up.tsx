@@ -236,7 +236,7 @@ function SeasonBody({ data }: { data: PlayerSeasonData }) {
           ))}
         </dl>
         {data.points === null && data.lastWeek ? (
-          <p className="text-[13px] text-ink-muted">No NFL games in the weeks of the league's {year} season.</p>
+          <p className="text-[13px] text-ink-muted">No stats in the weeks of the league's {year} season.</p>
         ) : null}
         {data.weeks.length ? <WeekBars data={data} /> : null}
       </div>

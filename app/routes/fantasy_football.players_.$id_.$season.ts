@@ -13,7 +13,7 @@ export type PlayerSeasonData = {
   /** Every season there is something to show for. */
   years: number[];
   nflTeam: string | null;
-  /** Null when the player had no NFL games that season. */
+  /** Null when the player has no stats that season. */
   points: number | null;
   finish: number | null;
   startPoints: number;

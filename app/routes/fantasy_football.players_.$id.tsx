@@ -187,7 +187,7 @@ function SeasonDetails({ season, data }: { season: CareerSeason; data: PlayerDat
         </p>
       ))}
       {season.hasPlayed ? null : (
-        <p className="text-sm">No NFL games in the weeks of the league's {season.year} season.</p>
+        <p className="text-sm">No stats in the weeks of the league's {season.year} season.</p>
       )}
       <KeyValueList
         items={[
@@ -231,7 +231,7 @@ function Seasons({ data }: { data: PlayerData }) {
       {seasons.length || loosePicks.length ? null : <Note>There is nothing saved for this player in any season.</Note>}
       {loosePicks.map((pick) => (
         <Note key={pick.year}>
-          Drafted by {shortName(pick.managerId)} in round {pick.round} in {pick.year}, with no NFL games in the
+          Drafted by {shortName(pick.managerId)} in round {pick.round} in {pick.year}, with no stats in the
           weeks of that league season.
         </Note>
       ))}
