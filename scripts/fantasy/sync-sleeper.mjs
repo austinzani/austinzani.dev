@@ -7,7 +7,7 @@
 //   node scripts/fantasy/sync-sleeper.mjs --season 2018 --stats-only
 //   add --write to save, --production to allow a remote database
 import { gzipSync } from "node:zlib";
-import { connect, check, deleteWhere, insertAll, readAll, upsertAll } from "./lib/db.mjs";
+import { connect, check, deleteWhere, insertAll, readAll, refreshStats, upsertAll } from "./lib/db.mjs";
 import { NFL_PLAYERS_URL, SLEEPER, getJson, getText, mapLimit, parseCsv, sleeperStatsUrl } from "./lib/fetch.mjs";
 import { POSITIONS, nflDirectory, sleeperDirectory } from "./lib/players.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
@@ -54,6 +54,7 @@ for (const year of range(from, to)) {
     if (run) await db.from("import_run").update({ status: "failed", error: String(error.message).slice(0, 2000), finished_at: new Date().toISOString() }).eq("id", run.id);
   }
 }
+if (write) await refreshStats(db);
 process.exitCode = failed ? 1 : 0;
 
 /** A renewed league gets a new ID that points back at last year's. */

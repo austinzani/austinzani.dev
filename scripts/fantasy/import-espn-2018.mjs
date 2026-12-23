@@ -6,7 +6,7 @@
 //   node scripts/fantasy/import-espn-2018.mjs --from <raw folder> [--write] [--production]
 import fs from "node:fs";
 import path from "node:path";
-import { check, connect, deleteWhere, insertAll, readAll } from "./lib/db.mjs";
+import { check, connect, deleteWhere, insertAll, readAll, refreshStats } from "./lib/db.mjs";
 import { playerFrom, rosterSlots, teamWeeksFrom, transactionFrom } from "./lib/espn.mjs";
 import { NFL_PLAYERS_URL, SLEEPER, getJson, getText, parseCsv } from "./lib/fetch.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
@@ -108,4 +108,5 @@ const idBySource = new Map(saved.map((r) => [r.source_id, r.id]));
 await insertAll(db, "transaction_item", moves.flatMap((m) => m.items.map((i) => ({
   transaction_id: idBySource.get(m.source_id), player_id: player(i.espn_id).id, faab: null, from_team_id: id(i.from), to_team_id: id(i.to),
 }))));
+await refreshStats(db);
 console.log("Saved");

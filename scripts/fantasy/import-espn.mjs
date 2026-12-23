@@ -5,7 +5,7 @@
 //   node scripts/fantasy/import-espn.mjs --from <import folder> [--write] [--production]
 import fs from "node:fs";
 import path from "node:path";
-import { connect, check, deleteWhere, insertAll, readAll, upsertAll } from "./lib/db.mjs";
+import { check, connect, deleteWhere, insertAll, readAll, refreshStats, upsertAll } from "./lib/db.mjs";
 import { NFL_PLAYERS_URL, SLEEPER, getJson, getText, parseCsv } from "./lib/fetch.mjs";
 import { nflDirectory, sleeperDirectory } from "./lib/players.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
@@ -108,4 +108,5 @@ await insertAll(db, "draft_pick", drafts.map((d) => ({
 })));
 await deleteWhere(db, "final_roster", (q) => q.in("team_id", teamIds));
 await insertAll(db, "final_roster", finals.map((f) => ({ team_id: team(f.year, f.team), player_id: f.player.id, slot: f.slot })));
+await refreshStats(db);
 console.log("Saved");

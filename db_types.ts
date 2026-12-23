@@ -2350,6 +2350,7 @@ export type Database = {
           year: number
         }[]
       }
+      refresh_fantasy_stats: { Args: never; Returns: undefined }
       season_details: {
         Args: { season_year: number }
         Returns: {

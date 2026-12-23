@@ -52,3 +52,8 @@ export async function upsertAll(db, table, rows, onConflict, columns) {
 export async function deleteWhere(db, table, filter) {
   check(`clearing ${table}`, await filter(db.from(table).delete()));
 }
+
+/** Adds up everyone's season points and finishes again. Run after saving stats, lineups, seasons or players. */
+export async function refreshStats(db) {
+  check("refreshing season finishes", await db.rpc("refresh_fantasy_stats"));
+}
