@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameRow } from "./games";
-import { barWidth, comparePair, pairGames, pairRecord, resultText } from "./head-to-head";
+import { barShare, comparePair, marginText, pairGames, pairRecord, resultText } from "./head-to-head";
 
 const seasons = [
   { year: 2013, regular_season_weeks: 13, total_weeks: 16 },
@@ -128,12 +128,18 @@ describe("comparePair", () => {
   });
 });
 
-describe("barWidth", () => {
-  it("fills most of a side for the biggest margin and nothing for a tie", () => {
-    expect(games.map((game) => Math.round(barWidth(game, games)))).toEqual([48, 46, 47, 12, 0]);
+describe("marginText", () => {
+  it("gives the winning margin, in whole points before 2015", () => {
+    expect(games.map(marginText)).toEqual(["+20.25", "+19.50", "+20.00", "+5", "+0"]);
+  });
+});
+
+describe("barShare", () => {
+  it("is 1 for the biggest margin and nothing for a tie", () => {
+    expect(games.map((game) => Math.round(barShare(game, games) * 100))).toEqual([100, 96, 99, 25, 0]);
   });
 
   it("copes when every game was level", () => {
-    expect(barWidth(games[4], [games[4]])).toBe(0);
+    expect(barShare(games[4], [games[4]])).toBe(0);
   });
 });

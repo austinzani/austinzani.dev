@@ -70,10 +70,14 @@ export function resultText(game: PairGame, leftName: string, rightName: string) 
   return game.wonOnBench ? `${name} on bench points` : `${name} by ${formatTeamPoints(margin(game), game.year)}`;
 }
 
-/** Percent of the whole track, which has half for each side. */
-export function barWidth(game: PairGame, games: readonly PairGame[]) {
+/** What sits at the end of a game's bar, such as "+62.76". */
+export const marginText = (game: PairGame) =>
+  game.winner ? `+${formatTeamPoints(margin(game), game.year)}` : "Tie";
+
+/** How long a game's bar is next to the longest one, from 0 to 1. */
+export function barShare(game: PairGame, games: readonly PairGame[]) {
   const widest = Math.max(...games.map(margin));
-  return widest ? (48 * margin(game)) / widest : 0;
+  return widest ? margin(game) / widest : 0;
 }
 
 export type PairStat = { label: string; left: string; right: string; better: PairSide | null };

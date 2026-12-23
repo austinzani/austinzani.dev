@@ -243,12 +243,21 @@ export function SummaryFacts({ facts, stackOnWide }: SummaryFactsProps) {
   );
 }
 
+type TextLinkProps = {
+  to: string;
+  children: ReactNode;
+  /** For a link on an ink-colored background. */
+  isInverted?: boolean;
+};
+
 /** Underlined mono link, like "Open manager page". */
-export function TextLink({ to, children }: { to: string; children: ReactNode }) {
+export function TextLink({ to, children, isInverted }: TextLinkProps) {
   return (
     <Link
       to={to}
-      className={`inline-flex min-h-[44px] items-center self-start font-mono text-[13px] font-semibold text-ink underline decoration-accent decoration-2 underline-offset-[5px] hover:text-accent-text ${focusClass}`}
+      className={`inline-flex min-h-[44px] items-center self-start font-mono text-[13px] font-semibold underline decoration-accent decoration-2 underline-offset-[5px] ${
+        isInverted ? "text-paper hover:decoration-4" : "text-ink hover:text-accent-text"
+      } ${focusClass}`}
     >
       {children}
     </Link>

@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import { isRouteErrorResponse, useLoaderData, useRouteError } from "@remix-run/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
 import ErrorState from "~/components/ErrorState";
 import {
@@ -11,13 +11,20 @@ import {
   Note,
   TextLink,
   focusClass,
-  labelClass,
   useFantasyLeague,
 } from "~/components/FantasyParts";
 import { getPreview } from "~/og/index.server";
 import { previewMeta } from "~/og/meta";
 import type { FantasyShellHandle } from "~/routes/fantasy_football";
-import { barWidth, comparePair, pairGames, pairRecord, resultText, type PairGame } from "~/utils/fantasy/head-to-head";
+import {
+  barShare,
+  comparePair,
+  marginText,
+  pairGames,
+  pairRecord,
+  resultText,
+  type PairGame,
+} from "~/utils/fantasy/head-to-head";
 import { formatTeamPoints } from "~/utils/fantasy/labels";
 import { count } from "~/utils/fantasy/league-home";
 import { fantasyPaths } from "~/utils/fantasy/paths";
@@ -108,72 +115,73 @@ function StatComparison({ data: { left, right, games, stats } }: { data: PairDat
   );
 }
 
-type GameRowProps = {
-  game: PairGame;
-  data: PairData;
-  isOpen: boolean;
-  onToggle: () => void;
-  /** How far down the third column the open game sits on a wide screen. */
-  panelTop: number;
-};
+type GameRowProps = { game: PairGame; data: PairData; isOpen: boolean; onToggle: () => void };
 
-function GameRow({ game, data, isOpen, onToggle, panelTop }: GameRowProps) {
+/** Space beside the longest bar for its margin, such as "+104.70". */
+const MARGIN_ROOM = "64px";
+
+function GameRow({ game, data, isOpen, onToggle }: GameRowProps) {
   const { shortName } = useFantasyLeague();
   const detailsId = useId();
   const { year, week, kind, winner } = game;
   const names = { left: shortName(data.left.id), right: shortName(data.right.id) };
   const result = resultText(game, names.left, names.right);
-  const width = `${barWidth(game, data.games)}%`;
+  const barLength = `calc((50% - ${MARGIN_ROOM}) * ${barShare(game, data.games)})`;
+  const side = winner === "left" ? "right" : "left";
   return (
-    <li className={`border-b border-line-muted ${isOpen ? "bg-accent-soft text-accent-ink" : ""}`}>
+    <li className={isOpen ? "-mx-2.5 my-1.5 rounded-md bg-ink px-2.5 text-paper" : "border-b border-line-muted"}>
       <button
         type="button"
         aria-expanded={isOpen}
         aria-controls={detailsId}
-        aria-label={[`${year} Week ${week}`, kind, result].filter(Boolean).join(", ")}
+        aria-label={[year, result].join(", ")}
         onClick={onToggle}
-        className={`flex min-h-[44px] w-full items-center gap-2 text-left ${focusClass}`}
+        className={`flex min-h-[46px] w-full items-center text-left font-mono text-[13px] font-semibold ${focusClass}`}
       >
-        <span className="w-[74px] shrink-0 font-mono text-[13px] font-semibold">
-          {year} <span className={isOpen ? "" : "text-ink-muted"}>w{week}</span>
-        </span>
-        <span className="relative h-11 flex-1">
+        <span className="w-11 shrink-0">{year}</span>
+        <span className="relative h-[46px] flex-1">
           {winner ? (
             <span
-              className={`absolute top-[11px] h-[22px] min-w-[3px] ${
-                winner === "left" ? "right-1/2 bg-accent" : "left-1/2 bg-ink"
+              className={`absolute top-3 h-[22px] min-w-[3px] ${
+                winner === "left" ? "bg-accent" : isOpen ? "bg-paper" : "bg-ink"
               }`}
-              style={{ width }}
+              style={{ width: barLength, [side]: "50%" }}
             />
           ) : null}
-          <span className="absolute inset-y-0 left-1/2 w-[1.5px] bg-ink" />
-        </span>
-        <span className={`hidden w-[130px] shrink-0 text-right text-[13px] leading-[1.4] wide:block ${isOpen ? "" : "text-ink-muted"}`}>
-          {result}
+          <span
+            className="absolute top-3.5 whitespace-nowrap leading-[18px]"
+            style={{ [side]: `calc(50% + ${barLength} + 8px)` }}
+          >
+            {marginText(game)}
+          </span>
+          <span className={`absolute inset-y-0 left-1/2 w-[1.5px] ${isOpen ? "bg-paper" : "bg-ink"}`} />
         </span>
       </button>
-      {/* On a wide screen this sits in the page's third column, not under the row. */}
-      <div id={detailsId} hidden={!isOpen} style={{ top: panelTop }} className="wider:absolute wider:right-0 wider:w-[340px]">
+      <div id={detailsId} hidden={!isOpen}>
         {isOpen ? (
-          <div className="px-3 pb-2 pt-1.5 wider:rounded-md wider:border-[1.5px] wider:border-line wider:bg-surface wider:p-[18px] wider:text-ink">
-            <h3 className="hidden pb-1.5 font-display text-2xl leading-[1.05] wider:block">Selected game</h3>
-            <p className="flex justify-between gap-2.5">
-              <span className={`${labelClass} !text-current`}>
-                {year} · Week {week}
-              </span>
-              {kind ? <span className="text-[13px] font-semibold leading-[1.4] wider:text-accent-text">{kind}</span> : null}
-            </p>
-            {(["left", "right"] as const).map((side) => (
-              <p key={side} className="flex justify-between gap-2.5 py-[5px]">
-                <span>{names[side]}</span>
-                <span className="font-mono text-lg font-semibold leading-[1.4]">{formatTeamPoints(game[side], year)}</span>
+          <div className="border-t-[1.5px] border-dashed border-current pb-1 pt-3">
+            {(["left", "right"] as const).map((team) => (
+              <p
+                key={team}
+                className={`flex items-baseline justify-between gap-2.5 py-[3px] ${
+                  winner === team ? "font-bold" : winner ? "opacity-70" : ""
+                }`}
+              >
+                <span>{names[team]}</span>
+                <span className="font-mono text-[22px] font-semibold leading-[1.1]">
+                  {formatTeamPoints(game[team], year)}
+                </span>
               </p>
             ))}
             {game.wonOnBench ? (
-              <p className="text-[13px] leading-[1.4]">Level game. {result.replace(" on ", " won on ")}.</p>
+              <p className="pt-1 text-[13px] leading-[1.4]">Level game. {result.replace(" on ", " won on ")}.</p>
             ) : null}
-            {winner ? null : <p className="text-[13px] leading-[1.4]">This game was a tie.</p>}
-            <TextLink to={fantasyPaths.matchup(year, week, data.left.id)}>See the lineups</TextLink>
+            <div className="flex flex-wrap items-center justify-between gap-x-2.5">
+              <p className="text-sm font-semibold">{[`Week ${week}`, kind].filter(Boolean).join(", ")}</p>
+              <TextLink to={fantasyPaths.matchup(year, week, data.left.id)} isInverted>
+                See full matchup
+              </TextLink>
+            </div>
           </div>
         ) : null}
       </div>
@@ -181,38 +189,14 @@ function GameRow({ game, data, isOpen, onToggle, panelTop }: GameRowProps) {
   );
 }
 
-const WIDE_SCREEN = "(min-width: 1500px)";
-const PANEL_GAP = 24;
-const PANEL_HEIGHT = 240;
-
 const gameKey = ({ year, week }: PairGame) => `${year}-${week}`;
 
 function GamesByMargin({ data }: { data: PairData }) {
   const { shortName } = useFantasyLeague();
-  const [chosenKey, setChosenKey] = useState(gameKey(data.games[0]));
-  const [isClosed, setIsClosed] = useState(false);
-  const [panelTop, setPanelTop] = useState(0);
-  const listRef = useRef<HTMLUListElement>(null);
-  // The wide layout always keeps a game at the side, so a game closed on a narrower screen opens again.
-  useEffect(() => {
-    const wideScreen = window.matchMedia(WIDE_SCREEN);
-    const reopen = () => (wideScreen.matches ? setIsClosed(false) : undefined);
-    wideScreen.addEventListener("change", reopen);
-    return () => wideScreen.removeEventListener("change", reopen);
-  }, []);
-  const toggle = (key: string) => {
-    const isWide = window.matchMedia(WIDE_SCREEN).matches;
-    setIsClosed(!isWide && !isClosed && key === chosenKey);
-    setChosenKey(key);
-    if (!isWide) return;
-    // Next to whichever part of the list is on screen. position: sticky can't
-    // do it because the site's body hides sideways overflow.
-    const section = listRef.current?.closest("section")?.getBoundingClientRect();
-    if (section) setPanelTop(Math.max(0, Math.min(PANEL_GAP - section.top, section.height - PANEL_HEIGHT)));
-  };
+  const [openKey, setOpenKey] = useState<string | null>(null);
   return (
     <FantasySection title="Every game by margin">
-      <p className="flex justify-between gap-3 pl-[82px] text-sm font-semibold leading-[1.4] wide:pr-[138px]">
+      <p className="flex justify-between gap-3 pl-11 text-sm font-semibold leading-[1.4]">
         <span>
           <span aria-hidden="true">← </span>
           {shortName(data.left.id)} won
@@ -221,17 +205,14 @@ function GamesByMargin({ data }: { data: PairData }) {
           {shortName(data.right.id)} won<span aria-hidden="true"> →</span>
         </span>
       </p>
-      <ul ref={listRef}>
-        {data.games.map((game) => (
-          <GameRow
-            key={gameKey(game)}
-            game={game}
-            data={data}
-            isOpen={!isClosed && chosenKey === gameKey(game)}
-            onToggle={() => toggle(gameKey(game))}
-            panelTop={panelTop}
-          />
-        ))}
+      <ul>
+        {data.games.map((game) => {
+          const key = gameKey(game);
+          const isOpen = openKey === key;
+          return (
+            <GameRow key={key} game={game} data={data} isOpen={isOpen} onToggle={() => setOpenKey(isOpen ? null : key)} />
+          );
+        })}
       </ul>
     </FantasySection>
   );
@@ -267,7 +248,7 @@ function Pair({ data }: { data: PairData }) {
       </FantasyPageHeader>
       <FantasyPageMain>
         {games.length ? (
-          <div className="relative flex flex-col gap-[30px] wide:grid wide:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] wide:items-start wide:gap-12 wider:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_340px]">
+          <div className="flex flex-col gap-[30px] wide:grid wide:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] wide:items-start wide:gap-12">
             <StatComparison data={data} />
             <GamesByMargin data={data} />
           </div>
