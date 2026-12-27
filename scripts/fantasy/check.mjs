@@ -135,7 +135,7 @@ if (!only) {
   const lowest = Math.min(...games.filter((g) => !g.is_bye_week).flatMap((g) => [g.home_score, g.away_score]).filter((s) => s > 0));
   report("League records are full and leave out zeros", [
     ...[...records].filter(([, rows]) => rows.length !== 5).map(([name, rows]) => `${name}: ${rows.length} rows`),
-    ...(records.size === 10 ? [] : [`${records.size} records, expected 10`]),
+    ...(records.size === 14 ? [] : [`${records.size} records, expected 14`]),
     ...low.filter((r) => !(r.value > 0)).map((r) => `lowest score of ${r.value}`),
     ...(near(first?.value, lowest) ? [] : [`lowest score ${first?.value}, games say ${lowest}`]),
     ...(lowest < 33 || (first?.manager_name === "chad jewell" && first.year === 2011 && first.week === 7) ? [] : [`lowest score is ${first?.manager_name}, ${first?.year} W${first?.week}`]),

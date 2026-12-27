@@ -116,6 +116,74 @@ export function readTrades(
     }));
 }
 
+/** One trade in a line, from one manager's side. */
+export type TradeSummary = {
+  id: number;
+  year: number;
+  when: string;
+  /** Everyone else in the trade. */
+  withIds: number[];
+  got: string[];
+  gave: string[];
+  /**
+   * What the new players scored as starters for this manager, minus what the ones they
+   * gave up scored for their new teams. Null when waiver money changed hands.
+   */
+  net: number | null;
+};
+
+/** Before this only each team's number of trades was saved. */
+export const FIRST_YEAR_WITH_MOVES = 2018;
+
+const itemName = (item: Received) => (item.kind === "money" ? `$${item.amount}` : item.player.name);
+
+export function summarizeTrade({ id, when, sides }: Trade, year: number, managerId: number): TradeSummary {
+  const got = sides.find((side) => side.managerId === managerId)?.got ?? [];
+  const gave = sides.flatMap((side) => side.got.filter((item) => item.fromId === managerId));
+  const points = (items: Received[]) =>
+    items.reduce((sum, item) => sum + (item.kind === "player" ? item.startsAfter.points : 0), 0);
+  return {
+    id,
+    year,
+    when,
+    withIds: sides.map((side) => side.managerId).filter((otherId) => otherId !== managerId),
+    got: got.map(itemName),
+    gave: gave.map(itemName),
+    net: [...got, ...gave].some((item) => item.kind === "money") ? null : points(got) - points(gave),
+  };
+}
+
+/** "2025, before Week 7", "With Tony", "Got A, B" and "Gave C". */
+export const tradeText = (trade: TradeSummary, shortName: (managerId: number) => string) => ({
+  label: `${trade.year}, ${trade.when.charAt(0).toLowerCase()}${trade.when.slice(1)}`,
+  title: `With ${listText(trade.withIds.map(shortName))}`,
+  got: `Got ${trade.got.join(", ") || "nothing"}`,
+  gave: `Gave ${trade.gave.join(", ") || "nothing"}`,
+});
+
+export type YearTrade = Trade & { year: number };
+
+/** Trades from any number of seasons, newest first. */
+export function readAllTrades(
+  rows: readonly (TradeRow & { year: number })[],
+  totalWeeks: ReadonlyMap<number, number>,
+  shortName: (managerId: number) => string
+): YearTrade[] {
+  const years = [...new Set(rows.map((row) => row.year))].sort((a, b) => b - a);
+  return years.flatMap((year) =>
+    readTrades(
+      rows.filter((row) => row.year === year),
+      { year, totalWeeks: totalWeeks.get(year) ?? 17 },
+      shortName
+    )
+      .reverse()
+      .map((trade) => ({ ...trade, year }))
+  );
+}
+
+export const isInTrade = (trade: Trade, managerId: number) =>
+  trade.sides.some((side) => side.managerId === managerId);
+
 export const readBids = (rows: readonly BidRow[], season: Season): Bid[] =>
   rows.map((row) => ({
     id: row.transaction_id,

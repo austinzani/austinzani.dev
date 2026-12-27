@@ -13,3 +13,7 @@ export function weekRanges(weeks: readonly number[] | null | undefined): string 
   const text = ranges.map(([first, last]) => (first === last ? `${first}` : `${first}-${last}`));
   return `${sorted.length === 1 ? "Week" : "Weeks"} ${text.join(", ")}`;
 }
+
+/** Stops a line breaking inside "11-12" or "Week 5". */
+export const keepWeeksWhole = (text: string) =>
+  text.replace(/(\d)-(?=\d)/g, "$1\u2060-\u2060").replace(/(Weeks?) (?=\d)/g, "$1\u00a0");

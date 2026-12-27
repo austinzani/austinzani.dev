@@ -1970,6 +1970,15 @@ export type Database = {
           },
         ]
       }
+      season_scale: {
+        Row: {
+          league_average: number | null
+          scale: number | null
+          scaled_to_year: number | null
+          year: number | null
+        }
+        Relationships: []
+      }
       season_moves: {
         Row: {
           moves: number | null
@@ -2128,8 +2137,10 @@ export type Database = {
       }
       hot_dog_object_exists: { Args: { p_path: string }; Returns: boolean }
       league_records: {
-        Args: never
+        Args: { adjusted?: boolean }
         Returns: {
+          games: number
+          league_average: number
           manager_id: number
           manager_name: string
           opponent_id: number
@@ -2138,17 +2149,23 @@ export type Database = {
           place: number
           points: number
           record: string
+          scored_value: number
+          ties: number
           title_years: number[]
+          total_margin: number
           total_seasons: number
           trades: number
           value: number
           week: number
+          wins: number
           year: number
         }[]
       }
       league_standings: {
         Args: never
         Returns: {
+          adjusted_points_vs_average: number
+          finished_seasons: number
           high_point_weeks: number
           id: number
           is_active: boolean

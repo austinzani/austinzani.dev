@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bidsNote, commissionerMovesFrom, moveCounts, pickupsNote, readBids, readTrades, startsText, tradesNote, type BidRow, type TradeRow } from "./moves";
+import { bidsNote, commissionerMovesFrom, moveCounts, pickupsNote, readAllTrades, readBids, readTrades, startsText, summarizeTrade, tradesNote, tradeText, type BidRow, type TradeRow } from "./moves";
 
 const row = (values: Partial<TradeRow>): TradeRow => ({
   transaction_id: 1,
@@ -73,6 +73,42 @@ describe("readTrades", () => {
 
   it("says only the filed week when a trade has no time", () => {
     expect(readTrades([row({ occurred_at: null })], season, name)[0].when).toBe("Filed in Week 3");
+  });
+});
+
+describe("summarizeTrade", () => {
+  const swap = [row({}), row({ player_id: 11, player_name: "Al Catcher", from_manager_id: 2, to_manager_id: 1, start_points_after: 60.5 })];
+  const summarize = (rows: TradeRow[], id: number) => summarizeTrade(readTrades(rows, season, name)[0], 2025, id);
+
+  it("subtracts what the players given up scored for the other team", () => {
+    expect(summarize(swap, 1)).toMatchObject({ withIds: [2], got: ["Al Catcher"], gave: ["Sam Runner"], net: 16.5 });
+    expect(summarize(swap, 2).net).toBe(-16.5);
+  });
+
+  it("has no number when waiver money was part of it", () => {
+    expect(summarize([...swap, money(5, 1, 2)], 1)).toMatchObject({ gave: ["Sam Runner", "$5"], net: null });
+  });
+
+  it("counts only this manager's part of a three-team trade", () => {
+    const rows = [row({}), row({ player_id: 11, player_name: "B", from_manager_id: 2, to_manager_id: 3 }), row({ player_id: 12, player_name: "C", from_manager_id: 3, to_manager_id: 1, start_points_after: 10 })];
+    expect(summarize(rows, 1)).toMatchObject({ withIds: [2, 3], got: ["C"], gave: ["Sam Runner"], net: -34 });
+  });
+
+  it("reads as three short lines", () => {
+    expect(tradeText(summarize([row({})], 1), name)).toEqual({
+      label: "2025, before Week 3", title: "With Derek", got: "Got nothing", gave: "Gave Sam Runner",
+    });
+  });
+});
+
+describe("readAllTrades", () => {
+  it("puts the newest first across seasons", () => {
+    const rows = [
+      { ...row({ transaction_id: 1, occurred_at: "2024-09-17T12:00:00+00:00" }), year: 2024 },
+      { ...row({ transaction_id: 2 }), year: 2025 },
+      { ...row({ transaction_id: 3, occurred_at: "2025-10-20T12:00:00+00:00" }), year: 2025 },
+    ];
+    expect(readAllTrades(rows, new Map([[2025, 17]]), name).map((trade) => [trade.id, trade.year])).toEqual([[3, 2025], [2, 2025], [1, 2024]]);
   });
 });
 
