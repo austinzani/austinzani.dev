@@ -29,6 +29,8 @@ const standing = (values: Partial<LeagueStanding>): LeagueStanding => ({
   trades: 1,
   title_years: [],
   toilet_bowl_years: [],
+  finished_seasons: 1,
+  adjusted_points_vs_average: 4.02,
   ...values,
 });
 
@@ -48,6 +50,12 @@ const record = (values: Partial<LeagueRecord>): LeagueRecord =>
     title_years: null,
     trades: null,
     total_seasons: null,
+    scored_value: values.value ?? 202.26,
+    league_average: 122.82,
+    games: null,
+    wins: null,
+    ties: null,
+    total_margin: null,
     ...values,
   }) as LeagueRecord;
 
@@ -100,6 +108,38 @@ describe("standingSummary", () => {
   });
 });
 
+describe("adjusted standings", () => {
+  const veteran = standing({ id: 1, win_pct: 0.4, title_years: [2011, 2012, 2022], total_seasons: 16, finished_seasons: 15 });
+  const newer = standing({ id: 2, win_pct: 0.5, title_years: [2021, 2023], total_seasons: 8, finished_seasons: 7 });
+
+  it("ranks by the rate instead of the total", () => {
+    expect(sortStandings([newer, veteran], "titles").map((row) => row.id)).toEqual([1, 2]);
+    expect(sortStandings([veteran, newer], "titles", "adjusted").map((row) => row.id)).toEqual([2, 1]);
+  });
+
+  it("counts titles in finished seasons, everything else in all of them", () => {
+    expect(standingSummary(newer, "titles", "adjusted")).toEqual({ value: "0.29", detail: "A season. 2 in 7 finished" });
+    expect(standingSummary(newer, "playoffs", "adjusted")).toEqual({ value: "0.25", detail: "A season. 2 in 8" });
+  });
+
+  it("says which season's points it uses", () => {
+    expect(standingSummary(newer, "points", "adjusted", 2026)).toEqual({
+      value: "+4.0",
+      detail: "Points a game vs average, in 2026 points",
+    });
+  });
+
+  it("leaves win % and pickups alone", () => {
+    for (const sort of ["win-pct", "pickups"] as const) {
+      expect(standingSummary(newer, sort, "adjusted")).toEqual(standingSummary(newer, sort));
+    }
+  });
+
+  it("doesn't divide by zero for a manager in their first season", () => {
+    expect(standingSummary(standing({ finished_seasons: 0 }), "titles", "adjusted").value).toBe("0.00");
+  });
+});
+
 describe("recordCards", () => {
   it("keeps the page's order and sorts each card by place", () => {
     const cards = recordCards(
@@ -122,7 +162,7 @@ describe("recordCards", () => {
       "game",
       shortName
     );
-    expect(card.entries[0]).toMatchObject({ value: "140", detail: "2014 Week 17, Pat scored 141" });
+    expect(card.entries[0]).toMatchObject({ value: "140", valueNote: "lg avg 122.8", detail: "2014 Week 17, Pat scored 141" });
   });
 
   it("describes manager records", () => {
@@ -136,7 +176,37 @@ describe("recordCards", () => {
     );
     expect(cards.map(({ title, entries }) => [title, entries[0].value, entries[0].detail])).toEqual([
       ["Most titles", "2", "2021, 2023"],
-      ["Most pickups a season", "70.1", "1 trade in 8 seasons"],
+      ["Most pickups", "70.1", "1 trade in 8 seasons"],
     ]);
+  });
+
+  const margin = { games: 13, wins: 9, ties: 0, total_margin: 388.7, scored_value: 29.9, league_average: 89.42, week: undefined };
+
+  it("shows a season's margin a game with its total, or the real margin under an adjusted one", () => {
+    const row = record({ record: "best_season_margin", year: 2017, value: 29.9, ...margin });
+    expect(recordCards([row], "margin", shortName)[0].entries[0]).toMatchObject({
+      value: "+29.9", valueNote: "lg avg 89.4",
+      detail: "2017, 9-4, +389 total",
+    });
+    expect(recordCards([{ ...row, value: 41.4889 }], "margin", shortName, "adjusted")[0].entries[0]).toMatchObject({
+      value: "+41.5", valueNote: "+29.9 scored",
+      detail: "2017, 9-4, lg avg 89.4",
+    });
+  });
+
+  it("leaves the year out of a career, and keeps a minus sign", () => {
+    const row = record({ record: "worst_career_margin", value: -7.71, ...margin, year: undefined, total_margin: -401, scored_value: -7.71 });
+    expect(recordCards([row], "margin", shortName)[0].entries[0]).toMatchObject({
+      value: "-7.7",
+      detail: "9-4, -401 total",
+    });
+  });
+
+  it("puts the real total under a manager record per season", () => {
+    const row = record({ record: "most_titles", value: 0.2857, scored_value: 2, total_seasons: 7, title_years: [2021, 2023] });
+    expect(recordCards([row], "manager", shortName, "adjusted")[0].entries[0]).toMatchObject({
+      value: "0.29", valueNote: "2 total",
+      detail: "2 in 7 finished seasons",
+    });
   });
 });

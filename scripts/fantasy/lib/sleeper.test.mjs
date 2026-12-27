@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gamesFrom, highPointFrom, lineupFrom, moveCounts, seasonFrom, seedsFrom, sleeperIds, transactionFrom } from "./sleeper.mjs";
+import { gamesFrom, highPointFrom, keepUndone, lineupFrom, moveCounts, seasonFrom, seedsFrom, sleeperIds, transactionFrom } from "./sleeper.mjs";
 
 // The 2025 brackets, trimmed.
 const winners = [
@@ -88,5 +88,12 @@ describe("transactions", () => {
   it("counts completed moves only, and not the commissioner's", () => {
     const { trades, moves } = moveCounts([trade, { type: "waiver", status: "failed", roster_ids: [1] }, { type: "free_agent", status: "complete", roster_ids: [1] }, { type: "commissioner", status: "complete", roster_ids: [1] }]);
     expect([trades.get(2), moves.get(1)]).toEqual([1, 1]);
+  });
+
+  it("leaves a trade we marked undone out of the counts, and keeps the mark", () => {
+    const swap = { transaction_id: "7", type: "trade", status: "complete", leg: 7, created: 1, roster_ids: [1, 2], adds: { 11: 2 }, drops: { 11: 1 } };
+    const [first, second] = keepUndone([swap, { ...swap, transaction_id: "8" }], ["sleeper:7"]);
+    expect([transactionFrom(first).status, transactionFrom(second).status]).toEqual(["undone", "complete"]);
+    expect(moveCounts([first, second]).trades.get(1)).toBe(1);
   });
 });

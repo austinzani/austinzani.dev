@@ -30,6 +30,9 @@ export const fantasyPaths = {
   moves: (year: number) => `${ROOT}/season/${year}/moves`,
   managers: () => `${ROOT}/managers`,
   manager: (managerId: number) => `${ROOT}/manager/${managerId}`,
+  /** Lands on the manager's trades, with one of them open when it's given. */
+  managerTrades: (managerId: number, tradeId?: number) =>
+    `${withQuery(`${ROOT}/manager/${managerId}`, { trade: tradeId })}#trades`,
   headToHead: (managerId: number, opponentId: number) =>
     withQuery(`${ROOT}/head_to_head`, { team_one: managerId, team_two: opponentId }),
   players: () => `${ROOT}/players`,

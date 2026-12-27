@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { isRouteErrorResponse, useLoaderData, useRouteError } from "@remix-run/react";
+import { isRouteErrorResponse, useLoaderData, useRouteError, useSearchParams } from "@remix-run/react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import ErrorState from "~/components/ErrorState";
@@ -10,6 +10,7 @@ import {
   FantasyPageMain,
   FantasySection,
   FinishBadge,
+  KeyValueList,
   ListRow,
   ManagerCircle,
   Note,
@@ -21,6 +22,7 @@ import {
   StatGrid,
   SummaryFacts,
   TextLink,
+  TradeSides,
   labelClass,
   useFantasyLeague,
   useOpenCard,
@@ -44,12 +46,22 @@ import {
   type ManagerSeason,
   type Opponent,
 } from "~/utils/fantasy/manager-page";
+import {
+  FIRST_YEAR_WITH_MOVES,
+  isInTrade,
+  readAllTrades,
+  summarizeTrade,
+  tradeText,
+  type TradeRow,
+} from "~/utils/fantasy/moves";
 import { fantasyPaths } from "~/utils/fantasy/paths";
 import supabase from "~/utils/supabase";
 
 export const handle: FantasyShellHandle = { pageHeader: true };
 
 const SEASONS_SHOWN = 10;
+const TRADES_SHOWN = 5;
+const MORE_TRADES = 10;
 
 type PlayerSeason = { year: number; finish: number | null };
 
@@ -58,13 +70,13 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   if (!/^\d{1,9}$/.test(idText)) throw new Response("No such manager", { status: 404 });
   const id = Number(idText);
 
-  const [preview, standings, seasons, teams, games, bestPlayers, topPlayers, unknownStarts] = await Promise.all([
+  const [preview, standings, seasons, teams, games, bestPlayers, topPlayers, unknownStarts, trades, leagueSeasons] = await Promise.all([
     getPreview(request, "manager", { id }),
     supabase.rpc("league_standings"),
     supabase.rpc("manager_seasons", { manager_id: id }),
     supabase
       .from("team_season")
-      .select("year, points_per_game, league_points_per_game, playoff_result, place, is_toilet_bowl_loser")
+      .select("year, points_per_game, league_points_per_game, playoff_result, place, is_toilet_bowl_loser, trades")
       .eq("manager_id", id),
     supabase
       .from("manager_game")
@@ -78,11 +90,13 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       .eq("team.manager", id)
       .eq("is_starter", true)
       .eq("certainty", "unknown"),
+    supabase.rpc("trade_history"),
+    supabase.from("season").select("year, regular_season_weeks, total_weeks"),
   ]);
   const manager = standings.data?.find((row) => row.id === id);
   if (standings.data && !manager) throw new Response("No such manager", { status: 404 });
 
-  const error = [standings, seasons, teams, games, bestPlayers, topPlayers, unknownStarts].find(
+  const error = [standings, seasons, teams, games, bestPlayers, topPlayers, unknownStarts, trades, leagueSeasons].find(
     (result) => result.error
   )?.error;
   if (error) console.error(`Manager ${id} could not be loaded:`, error.message);
@@ -93,6 +107,15 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   for (const { team } of unknownStarts.data ?? []) {
     if (team) unknownByYear[team.year] = (unknownByYear[team.year] ?? 0) + 1;
   }
+  const weeks = new Map(
+    (leagueSeasons.data ?? []).map((row) => [row.year, row.total_weeks ?? row.regular_season_weeks + 3])
+  );
+  const names = new Map((standings.data ?? []).map((row) => [row.id, row.name]));
+  const allTrades = readAllTrades(
+    (trades.data ?? []) as (TradeRow & { year: number })[],
+    weeks,
+    (managerId) => names.get(managerId) ?? ""
+  );
   return {
     preview,
     id,
@@ -104,6 +127,18 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
       bestPlayers: bestPlayers.data ?? [],
       topPlayers: topPlayers.data ?? [],
       unknownByYear,
+      trades: allTrades
+        .filter((trade) => isInTrade(trade, id))
+        // Their own side comes first.
+        .map((trade) => ({
+          ...trade,
+          sides: [...trade.sides].sort((a, b) => Number(b.managerId === id) - Number(a.managerId === id)),
+        })),
+      oldTrades: (teams.data ?? [])
+        .flatMap(({ year, trades: total }) =>
+          year !== null && year < FIRST_YEAR_WITH_MOVES && total ? [{ year, total }] : []
+        )
+        .sort((a, b) => b.year - a.year),
     },
   };
 };
@@ -323,6 +358,99 @@ function TopPlayers({ data }: { data: ManagerData }) {
   );
 }
 
+function Trades({ data }: { data: ManagerData }) {
+  const { fullName, shortName } = useFantasyLeague();
+  const { manager, trades, oldTrades } = data;
+  const name = shortName(manager.id);
+  const [searchParams] = useSearchParams();
+  // A link from the league home can name a trade to open.
+  const linked = trades.findIndex((trade) => `${trade.id}` === searchParams.get("trade"));
+  const [shown, setShown] = useState(Math.max(TRADES_SHOWN, linked + 1));
+  const openCard = useOpenCard(trades[Math.max(linked, 0)]?.id);
+  const listRef = useRef<HTMLDivElement>(null);
+  const firstNew = useRef<number | null>(null);
+  const left = trades.length - shown;
+
+  // Keyboard focus moves to the first trade the button added, since the button can go away.
+  useEffect(() => {
+    if (firstNew.current === null) return;
+    listRef.current?.children[firstNew.current]?.querySelector("button")?.focus({ preventScroll: true });
+    firstNew.current = null;
+  }, [shown]);
+
+  return (
+    <div id="trades" className="scroll-mt-4">
+      <FantasySection
+        title="Trades"
+        note={
+          trades.length
+            ? `The number is what ${name}'s new players scored as starters after the trade, minus what the players ${name} gave up scored for their new team. Trades with waiver money don't get one.`
+            : undefined
+        }
+      >
+        {trades.length || oldTrades.length ? null : <Note>{manager.is_active ? "No trades yet." : "No trades."}</Note>}
+        <div
+          className={`flex flex-col gap-[30px] ${
+            trades.length && oldTrades.length
+              ? "wide:grid wide:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] wide:items-start wide:gap-11"
+              : ""
+          }`}
+        >
+          {trades.length ? (
+            <div className="flex min-w-0 flex-col gap-3.5">
+              <div ref={listRef} className="flex flex-col gap-2">
+                {trades.slice(0, shown).map((trade) => {
+                  const summary = summarizeTrade(trade, trade.year, manager.id);
+                  const { label, title, got, gave } = tradeText(summary, shortName);
+                  const [otherId] = summary.withIds;
+                  return (
+                    <ExpandableCard
+                      key={trade.id}
+                      {...openCard(trade.id)}
+                      label={label}
+                      media={<ManagerCircle manager={{ id: otherId, name: fullName(otherId) }} scope="all-time" />}
+                      title={title}
+                      subtitle={
+                        <>
+                          <span className="block">{got}</span>
+                          <span className="block">{gave}</span>
+                        </>
+                      }
+                      value={summary.net === null ? undefined : pointsVsAverage(summary.net)}
+                    >
+                      <TradeSides trade={trade} year={trade.year} scope="all-time" />
+                    </ExpandableCard>
+                  );
+                })}
+              </div>
+              {left > 0 ? (
+                <PillButton
+                  fullWidth
+                  onClick={() => {
+                    firstNew.current = shown;
+                    setShown(shown + MORE_TRADES);
+                  }}
+                >
+                  Load {Math.min(left, MORE_TRADES)} more
+                </PillButton>
+              ) : null}
+            </div>
+          ) : null}
+          {oldTrades.length ? (
+            <div className="flex min-w-0 flex-col gap-2">
+              <h3 className="text-base font-semibold">Before {FIRST_YEAR_WITH_MOVES}</h3>
+              <p className="text-[13px] leading-[1.4] text-ink-muted">
+                Only the number of trades was saved for these seasons.
+              </p>
+              <KeyValueList items={oldTrades.map(({ year, total }) => ({ label: year, value: count(total, "trade") }))} />
+            </div>
+          ) : null}
+        </div>
+      </FantasySection>
+    </div>
+  );
+}
+
 export default function Manager() {
   const { id, data } = useLoaderData<typeof loader>();
   const { fullName, hasError } = useFantasyLeague();
@@ -357,6 +485,7 @@ export default function Manager() {
             <TopPlayers data={data} />
           </div>
         </div>
+        <Trades key={`trades-${id}`} data={data} />
       </FantasyPageMain>
     </>
   );

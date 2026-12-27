@@ -237,6 +237,16 @@ export function StatGrid({ stats, columns = 3 }: { stats: Stat[]; columns?: 3 | 
   );
 }
 
+/** A big number with a small line under it, like "161.3 scored". Pass it as a row's or card's value. */
+export function ValueWithNote({ value, note }: { value: ReactNode; note?: ReactNode }) {
+  return (
+    <span className="flex flex-col items-end">
+      <span className="font-mono text-[20px] font-semibold leading-[1.3] wide:text-[22px]">{value}</span>
+      {note ? <span className="font-body text-[13px] font-normal leading-[1.4] text-ink-muted">{note}</span> : null}
+    </span>
+  );
+}
+
 /** Label on the left, value on the right, for rules and totals. */
 export function KeyValueList({ items }: { items: { label: ReactNode; value: ReactNode }[] }) {
   return (

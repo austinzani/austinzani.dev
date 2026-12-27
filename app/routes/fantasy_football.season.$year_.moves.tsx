@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs, MetaFunction } from "@remix-run/node";
 import type { ShouldRevalidateFunction } from "@remix-run/react";
-import { Link, isRouteErrorResponse, useLoaderData, useRouteError } from "@remix-run/react";
+import { isRouteErrorResponse, useLoaderData, useRouteError } from "@remix-run/react";
 
 import ErrorState from "~/components/ErrorState";
 import {
@@ -10,13 +10,11 @@ import {
   ListRow,
   ManagerCircle,
   Note,
-  PlayerName,
-  PlayerPhoto,
   PlayerRow,
   SeasonLine,
   TextLink,
+  TradeSides,
   cardClass,
-  focusClass,
   labelClass,
   useFantasyLeague,
 } from "~/components/FantasyParts";
@@ -31,24 +29,18 @@ import {
   pickupsNote,
   readBids,
   readTrades,
-  startsText,
   tradesNote,
   type BidRow,
   type Trade,
   type TradeRow,
-  type TradeSide,
 } from "~/utils/fantasy/moves";
 import { fantasyPaths } from "~/utils/fantasy/paths";
-import { weekRanges } from "~/utils/fantasy/week-ranges";
+import { keepWeeksWhole, weekRanges } from "~/utils/fantasy/week-ranges";
 import supabase from "~/utils/supabase";
 
 export const handle: FantasyShellHandle = { pageHeader: true };
 
 const BIDS_SHOWN = 12;
-
-/** Stops a line breaking inside "11-12" or "Week 5". */
-const keepWeeksWhole = (text: string) =>
-  text.replace(/(\d)-(?=\d)/g, "$1\u2060-\u2060").replace(/(Weeks?) (?=\d)/g, "$1\u00a0");
 
 export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const yearText = params.year ?? "";
@@ -141,77 +133,11 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl
 
 type MovesData = NonNullable<ReturnType<typeof useLoaderData<typeof loader>>["data"]>;
 
-type SideProps = { side: TradeSide; year: number; logoPath: string | null; showsSender: boolean };
-
-function Side({ side: { managerId, got, dropped }, year, logoPath, showsSender }: SideProps) {
-  const { shortName } = useFantasyLeague();
-  const name = shortName(managerId);
-  const sender = (fromId: number | null) =>
-    showsSender && fromId !== null ? <span>From {shortName(fromId)}</span> : null;
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2.5 [overflow-wrap:anywhere]">
-      <h3 className="flex items-center gap-2 font-semibold">
-        <ManagerCircle manager={{ id: managerId, name, logoPath }} scope="season" />
-        <span className="min-w-0">{name} got</span>
-      </h3>
-      {got.map((item) =>
-        item.kind === "money" ? (
-          <p key={`money-${item.fromId}`} className="flex flex-col text-[13px] leading-[1.4] text-ink-muted">
-            <span className="text-[15px] font-semibold text-ink">${item.amount} waiver money</span>
-            {sender(item.fromId)}
-          </p>
-        ) : (
-          <Link
-            key={item.player.id}
-            to={fantasyPaths.player(item.player.id, year)}
-            className={`group flex min-w-0 flex-col gap-1.5 text-ink no-underline wide:flex-row ${focusClass}`}
-          >
-            <PlayerPhoto player={item.player} />
-            <span className="flex min-w-0 flex-col text-[13px] leading-[1.4] text-ink-muted">
-              <span className="text-[15px] font-semibold leading-[1.3] text-ink group-hover:text-accent-text">
-                <PlayerName player={item.player} />
-              </span>
-              <span>
-                <SeasonLine position={item.player.position} finish={item.finish} points={item.points} />
-              </span>
-              <span>{keepWeeksWhole(startsText(item.startsAfter, name))}</span>
-              {sender(item.fromId)}
-            </span>
-          </Link>
-        )
-      )}
-      {got.length ? null : <p className="text-[13px] text-ink-muted">Nothing</p>}
-      {dropped.map((player) => (
-        <p key={player} className="text-[13px] leading-[1.4] text-ink-muted">
-          Dropped {player} in the same move
-        </p>
-      ))}
-    </div>
-  );
-}
-
 function TradeCard({ trade, year, logos }: { trade: Trade; year: number; logos: Map<number, string | null> }) {
-  const hasMoreTeams = trade.sides.length > 2;
   return (
     <article className={`${cardClass} flex flex-col gap-3 p-3.5`}>
       <span className={labelClass}>{trade.when}</span>
-      <div
-        className={`flex ${
-          hasMoreTeams
-            ? "flex-col gap-3.5 [&>*+*]:border-t [&>*+*]:pt-3.5"
-            : "gap-3.5 [&>*+*]:border-l [&>*+*]:pl-3.5"
-        } [&>*+*]:border-zinc-400 dark:[&>*+*]:border-line-muted`}
-      >
-        {trade.sides.map((side) => (
-          <Side
-            key={side.managerId}
-            side={side}
-            year={year}
-            logoPath={logos.get(side.managerId) ?? null}
-            showsSender={hasMoreTeams}
-          />
-        ))}
-      </div>
+      <TradeSides trade={trade} year={year} scope="season" logoPath={(managerId) => logos.get(managerId)} />
     </article>
   );
 }

@@ -13,7 +13,7 @@ import { POSITIONS, nflDirectory, sleeperDirectory } from "./lib/players.mjs";
 import { PlayerStore } from "./lib/player-store.mjs";
 import { fullStats, rulesFromSleeper, scoreStats, statsFromSleeper } from "./lib/scoring.mjs";
 import {
-  gamesFrom, highPointFrom, lineupFrom, moveCounts, nflTeam, position, seasonFrom, seedsFrom, sleeperIds, transactionFrom,
+  gamesFrom, highPointFrom, keepUndone, lineupFrom, moveCounts, nflTeam, position, seasonFrom, seedsFrom, sleeperIds, transactionFrom,
 } from "./lib/sleeper.mjs";
 
 const { managers: MANAGER_BY_USER, leagues: LEAGUES } = sleeperIds();
@@ -108,7 +108,8 @@ async function syncSeason(year) {
     mapLimit(range(1, Math.min(18, season.status === "complete" ? season.total_weeks + 1 : lastWeek + 1)), (w) => fetchRaw(`transactions/${w}`, at(`/transactions/${w}`)), 2),
     drafts[0]?.status === "complete" ? fetchRaw("picks", `${SLEEPER}/draft/${drafts[0].draft_id}/picks`) : [],
   ]);
-  const allTransactions = transactionWeeks.flat();
+  const undone = await readAll(db, "transaction", "id,source_id", (q) => q.eq("year", year).eq("status", "undone"));
+  const allTransactions = keepUndone(transactionWeeks.flat(), undone.map((t) => t.source_id));
   const counts = moveCounts(allTransactions);
   const picksBySlot = new Map(picks.filter((p) => p.round === 1).map((p) => [p.roster_id, p.draft_slot]));
 
