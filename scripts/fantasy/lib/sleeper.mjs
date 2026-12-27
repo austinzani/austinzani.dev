@@ -131,10 +131,16 @@ export function transactionFrom(t) {
     occurred_at: new Date(t.status_updated ?? t.created).toISOString(),
     source_id: `sleeper:${t.transaction_id}`,
     type: t.type,
-    status: t.status === "complete" ? "complete" : "failed",
+    status: ["complete", "undone"].includes(t.status) ? t.status : "failed",
     bid: t.settings?.waiver_bid ?? null,
     items,
   };
+}
+
+/** Keeps trades we marked as undone that way. Sleeper still calls them complete. */
+export function keepUndone(transactions, undoneSourceIds) {
+  const undone = new Set(undoneSourceIds);
+  return transactions.map((t) => (undone.has(`sleeper:${t.transaction_id}`) ? { ...t, status: "undone" } : t));
 }
 
 /** Completed trades and other completed moves per roster. */
