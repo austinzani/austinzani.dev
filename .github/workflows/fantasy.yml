@@ -1,9 +1,10 @@
 # Fantasy football: weekly league sync.
 #
-# Every Tuesday from September to February, saves the last three weeks of the
-# league from Sleeper (scores, lineups, moves, stats) plus any new team images
-# and player photos, then checks the result. Rechecking old weeks picks up
-# stat corrections. Running it twice changes nothing.
+# Every Tuesday from September to February, with a backup run on Wednesday,
+# saves the last three weeks of the league from Sleeper (scores, lineups,
+# moves, stats) plus any new team images and player photos, then checks the
+# result. Rechecking old weeks picks up stat corrections. Running it twice
+# changes nothing.
 #
 # Uses the same SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets as
 # ingest.yml, plus SLEEPER_IDS (see scripts/fantasy/lib/sleeper.mjs). The schedule only runs from the default branch.
@@ -11,8 +12,10 @@ name: Sync fantasy league
 
 on:
   # 14:00 UTC is Tuesday morning US Eastern, after Monday night's game.
+  # Wednesday repeats it in case GitHub starts Tuesday's run late or skips it.
   schedule:
     - cron: "0 14 * 1,2,9-12 2"
+    - cron: "0 14 * 1,2,9-12 3"
   workflow_dispatch:
     inputs:
       season:
